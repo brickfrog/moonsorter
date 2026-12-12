@@ -62,6 +62,8 @@ export function normalizeSavedState(parsed: SavedState): SavedState {
 }
 
 export function saveState() {
+  // A demo is disposable, even when entered directly via ?demo=1.
+  if (state.listSource === 'demo list') return;
   try {
     localStorage.setItem(STATE_KEY, JSON.stringify(buildSavedState()));
   } catch (error) {
@@ -82,13 +84,14 @@ function isHistory(value: unknown, itemCount: number): boolean {
     return indices.length >= 2 &&
       indices.every((index) => Number.isInteger(index) && index >= 0 && index < itemCount) &&
       new Set(indices).size === indices.length &&
+      (entry.group === undefined || typeof entry.group === 'boolean') &&
       (entry.tie === undefined || typeof entry.tie === 'boolean') &&
       (entry.tie !== true || indices.length === 2);
   });
 }
 
 /** Validate before replay; never drop titles and shift recorded indices. */
-function isSavedState(value: unknown): value is SavedState {
+export function isSavedState(value: unknown): value is SavedState {
   if (!isRecord(value)) return false;
   if (value.version !== undefined && value.version !== SESSION_VERSION) return false;
   if (!Array.isArray(value.items) || !value.items.every((item) =>

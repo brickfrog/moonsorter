@@ -122,7 +122,7 @@ test('a comparison still updates progress and advances the pair when saving is f
       get_progress_estimated: () => 3,
       get_next_pair_encoded: () => 5, // Next pair: [1, 2] for three titles.
     };
-    state.wasm = ranker as typeof state.wasm;
+    state.wasm = ranker as unknown as typeof state.wasm;
     state.currentPair = [0, 1];
     state.comparisons = [];
     storage.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };

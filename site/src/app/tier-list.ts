@@ -123,10 +123,8 @@ export async function downloadTierListImage() {
   const downloadButton = document.querySelector('[data-action="download-tierlist"]');
   if (!downloadButton) return;
 
-  const originalText = downloadButton.textContent;
-  downloadButton.textContent = 'Working';
   downloadButton.setAttribute('disabled', 'true');
-  setStatus(dom.tierStatus, 'Moonsorter makes the tier list image.');
+  setStatus(dom.tierStatus, 'Preparing image…');
 
   // Covers are already CORS-clean: `renderTierList` sets `crossOrigin` before
   // `src`, so the canvas is untainted and there is nothing to swap here.
@@ -167,16 +165,11 @@ export async function downloadTierListImage() {
     link.click();
     document.body.removeChild(link);
 
-    setStatus(dom.tierStatus, 'Moonsorter saved the tier list image.');
-    downloadButton.textContent = 'Saved';
+    setStatus(dom.tierStatus, '');
   } catch (error) {
     console.error('[tierlist] Export failed', error);
-    setStatus(dom.tierStatus, 'The tier list export failed. Make a screenshot of the tier list.');
-    downloadButton.textContent = 'Failed';
+    setStatus(dom.tierStatus, 'Could not download the image. Try again.');
   } finally {
-    setTimeout(() => {
-      downloadButton.textContent = originalText;
-      downloadButton.removeAttribute('disabled');
-    }, 2000);
+    downloadButton.removeAttribute('disabled');
   }
 }

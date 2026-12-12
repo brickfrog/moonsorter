@@ -27,7 +27,7 @@ export type Entry = {
  * One recorded decision. `tie` marks the both-directions pair so that replay
  * and undo treat it as the single decision the user actually made.
  */
-export type RankingHistoryEntry = { indices: number[]; tie?: boolean };
+export type RankingHistoryEntry = { indices: number[]; tie?: boolean; group?: boolean };
 
 export type RankGoal = 'rescore' | 'scratch';
 export type RankMode = 'pairwise' | 'group' | 'group-pairwise';
@@ -67,7 +67,18 @@ export type SavedState = {
   modeChosen?: boolean;
 };
 
+export type ImportSource = 'CSV' | 'AniList' | 'demo list';
+
+export type PendingImport = {
+  source: ImportSource;
+  entries: Entry[];
+  scoreFormat: ScoreFormat | undefined;
+  mediaType: MediaType;
+};
+
 export type StartOptions = {
+  source: ImportSource | 'saved session';
+  filters?: YearFilters;
   list: Entry[];
   comparisons?: RankingHistoryEntry[];
   priorComparisons?: RankingHistoryEntry[];

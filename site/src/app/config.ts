@@ -2,65 +2,50 @@ import type { MediaType, ScoreFormat } from '../lib/anilist';
 import { resolveScoreFormat, getScoreConfig } from '../lib/scores';
 import { getYearRange } from '../lib/filters';
 import { clamp01, parsePositive } from '../lib/utils';
+import type { PendingImport, RankMode, StartOptions } from '../lib/types';
 import { dom } from './dom';
-import { state } from './state';
 
 export function readMediaType(): MediaType {
-  if (!dom.mediaType) return state.mediaType;
-  return dom.mediaType.value === 'MANGA' ? 'MANGA' : 'ANIME';
+  return dom.mediaType?.value === 'MANGA' ? 'MANGA' : 'ANIME';
 }
 
-function localResolveScoreFormat(selected: string | undefined): ScoreFormat {
-  return resolveScoreFormat(selected, state.detectedScoreFormat);
+export function readMethod(): RankMode {
+  const radio = dom.methodRadios.find(input => input.checked);
+  return (radio?.dataset.rankMode as RankMode) ?? 'pairwise';
 }
 
-export function updateScoreFormatLabel() {
-  if (!dom.scoreFormat) return;
-  const autoOption = dom.scoreFormat.querySelector('option[value="AUTO"]');
-  if (!autoOption) return;
-  if (!state.detectedScoreFormat) {
-    autoOption.textContent = 'Use the AniList format (automatic)';
-    return;
-  }
-  const config = getScoreConfig(state.detectedScoreFormat);
-  autoOption.textContent = `Use the AniList format (automatic: ${config.label})`;
+export function updateScoreFormatLabel(format?: ScoreFormat) {
+  const auto = dom.scoreFormat?.querySelector('option[value="AUTO"]');
+  if (auto) auto.textContent = format ? `Auto (${getScoreConfig(format).label})` : 'Auto';
 }
 
-function getYearRangeFromInputs(
-  fromEl: HTMLInputElement | null,
-  toEl: HTMLInputElement | null,
-): { min?: number; max?: number } | null {
-  return getYearRange(fromEl?.value, toEl?.value);
-}
-
-export function readImportOptions(): { selectedFormat: string } {
-  state.importMode = dom.importMode ? dom.importMode.value : 'all';
-  state.sliceCount = dom.importCount ? Number(dom.importCount.value) || 20 : 20;
-  state.includeUnscored = dom.includeUnscored ? dom.includeUnscored.checked : false;
-  state.useScorePrior = dom.useScorePrior ? dom.useScorePrior.checked : true;
-  state.preserveRange = dom.preserveRange ? dom.preserveRange.checked : true;
-  state.mediaType = readMediaType();
-  const selectedFormat = dom.scoreFormat ? dom.scoreFormat.value : 'AUTO';
-  state.scoreFormat = localResolveScoreFormat(selectedFormat);
-  state.explorationEpsilon = dom.exploration
-    ? clamp01(Number(dom.exploration.value))
-    : state.explorationEpsilon;
-  state.uncertaintyPrior = dom.uncertaintyPrior
-    ? parsePositive(Number(dom.uncertaintyPrior.value), state.uncertaintyPrior)
-    : state.uncertaintyPrior;
-  const airedRange = getYearRangeFromInputs(dom.airedFrom, dom.airedTo);
-  const startedRange = getYearRangeFromInputs(dom.startedFrom, dom.startedTo);
-  const completedRange = getYearRangeFromInputs(dom.completedFrom, dom.completedTo);
-  const updatedRange = getYearRangeFromInputs(dom.updatedFrom, dom.updatedTo);
-  state.currentFilters = {
-    aired: airedRange,
-    started: startedRange,
-    completed: completedRange,
-    updated: updatedRange,
+// Preview settings must never change a ranking already open in Compare.
+export function readImportOptions(draft: PendingImport): StartOptions {
+  const rankMode = readMethod();
+  const useScorePrior = dom.useScorePrior?.checked ?? true;
+  const anilist = draft.source === 'AniList';
+  return {
+    source: draft.source,
+    list: draft.entries,
+    mediaType: draft.mediaType,
+    importMode: anilist ? dom.importMode?.value : 'all',
+    sliceCount: anilist ? Number(dom.importCount?.value) || 20 : draft.entries.length,
+    includeUnscored: dom.includeUnscored?.checked ?? false,
+    useScorePrior,
+    preserveRange: dom.preserveRange?.checked ?? true,
+    scoreFormat: resolveScoreFormat(dom.scoreFormat?.value, draft.scoreFormat),
+    explorationEpsilon: clamp01(Number(dom.exploration?.value ?? 0.1)),
+    uncertaintyPrior: parsePositive(Number(dom.uncertaintyPrior?.value), 1),
+    rankMode,
+    rankGoal: useScorePrior ? 'rescore' : 'scratch',
+    rankObjective: !useScorePrior && dom.scratchGoal?.value === 'top-k' ? 'top-k' : 'full',
+    rankPhase: rankMode === 'pairwise' ? 'pairwise' : 'group',
+    modeChosen: true,
+    filters: anilist ? {
+      aired: getYearRange(dom.airedFrom?.value, dom.airedTo?.value),
+      started: getYearRange(dom.startedFrom?.value, dom.startedTo?.value),
+      completed: getYearRange(dom.completedFrom?.value, dom.completedTo?.value),
+      updated: getYearRange(dom.updatedFrom?.value, dom.updatedTo?.value),
+    } : {},
   };
-  state.analysisComputedAt = null;
-  if (dom.analysisStatus) {
-    dom.analysisStatus.textContent = '';
-  }
-  return { selectedFormat };
 }

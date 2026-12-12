@@ -1,8 +1,5 @@
 export type ViewKey = 'list' | 'compare' | 'sort' | 'results';
 
-/** What the top-bar buttons address. `sort` is reached through `compare`. */
-export type NavTarget = 'list' | 'compare' | 'results';
-
 export type Views = Record<ViewKey, HTMLElement | null>;
 
 function query<T extends HTMLElement = HTMLElement>(selector: string): T | null {
@@ -33,13 +30,20 @@ export const dom = {
   listStatus: query('[data-list-status]'),
   listHeadline: query('[data-list-headline]'),
   listBody: query('[data-list-body]'),
-  listCount: query('[data-list-count]'),
+  listIntro: query('[data-list-intro]'),
+  listPreview: query('[data-list-preview]'),
+  listSettings: query('[data-list-settings]'),
+  listStart: query('[data-list-start]'),
+  savedActions: query('[data-saved-actions]'),
+  resumeSaved: query('[data-action="resume"]'),
+  continueDemo: query('[data-action="continue-demo"]'),
+  includeExcluded: query('[data-action="include-excluded"]'),
+  csvButton: query('[data-action="csv"]'),
   methodRadios: queryAll<HTMLInputElement>('[data-rank-mode]'),
   anilistOnly: queryAll('[data-anilist-only]'),
-  csvOnly: queryAll('[data-csv-only]'),
   authGated: queryAll('[data-requires]'),
   startButton: query<HTMLButtonElement>('[data-action="start"]'),
-  logoutButton: query<HTMLButtonElement>('[data-action="logout"]'),
+  demoButton: query('[data-action="demo"]'),
   sessionFile: query<HTMLInputElement>('[data-session-file]'),
 
   // Compare view
@@ -50,20 +54,19 @@ export const dom = {
   progressCount: query('[data-progress-count]'),
   progressTrack: query('[data-progress-track]'),
   progressFill: query<HTMLDivElement>('[data-progress-fill]'),
-  progressCI: query('[data-progress-ci]'),
+  compareStatus: query('[data-compare-status]'),
+  undoButton: query<HTMLButtonElement>('[data-action="undo"]'),
   redoButton: query<HTMLButtonElement>('[data-action="redo"]'),
 
   // Sort view
   sortableList: query('[data-sortable-list]'),
   sortLive: query('[data-sort-group-live]'),
   groupCoverage: query('[data-group-coverage]'),
-  groupEstimate: query('[data-group-estimate]'),
   switchToPairwise: query('[data-action="switch-to-pairwise"]'),
 
   // Results view
   resultsHeadline: query('[data-results-headline]'),
   rankingsBody: query('[data-rankings-body]'),
-  selectionStatus: query('[data-selection-status]'),
   uploadButton: query<HTMLButtonElement>('[data-action="upload"]'),
   uploadStatus: query('[data-upload-status]'),
 
@@ -71,15 +74,16 @@ export const dom = {
   statMedian: query('[data-stat-median]'),
   statTopK: query('[data-stat-topk]'),
   statSamples: query('[data-stat-samples]'),
-  statPairs: query('[data-stat-pairs]'),
+  rangeInfo: queryAll('[data-range-info]'),
+  rankTable: query('[data-rank-table]'),
+  uploadControls: query('[data-upload-controls]'),
+  statTopLabel: query('[data-stat-top-label]'),
   analysisStatus: query('[data-analysis-status]'),
   runAnalysisButton: query<HTMLButtonElement>('[data-action="run-analysis"]'),
 
   // Results sidebar — undecided callout
   uncertainCallout: query('[data-uncertain-callout]'),
   uncertainBody: query('[data-uncertain-body]'),
-  uncertainChips: query<HTMLDivElement>('[data-uncertain-chips]'),
-  resumeButton: query<HTMLButtonElement>('[data-action="resume-comparisons"]'),
 
   // Results sidebar — tiers
   tierBlock: query('[data-tier-block]'),
@@ -120,5 +124,6 @@ export const dom = {
   // Modals
   earlyFinishModal: query('[data-early-finish-modal]'),
   earlyFinishMessage: query('[data-early-finish-message]'),
+  clearTitle: byId('start-over-title'),
   startOverModal: query('[data-start-over-modal]'),
 };

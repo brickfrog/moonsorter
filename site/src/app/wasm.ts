@@ -3,12 +3,7 @@ import type { RankingHistoryEntry } from '../lib/types';
 import { state } from './state';
 
 export async function ensureWasm(): Promise<WasmExports> {
-  if (!state.wasm) {
-    console.info('[rank] loading WASM');
-    state.wasm = (await loadWasm()) as WasmExports;
-    console.info('[rank] WASM loaded');
-  }
-  return state.wasm;
+  return state.wasm ?? loadWasm();
 }
 
 export function applyRanking(wasm: WasmExports, indices: number[]): boolean {

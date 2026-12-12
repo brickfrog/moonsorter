@@ -1,6 +1,6 @@
 ---
 ---
-<section class="view view-sort hidden" data-view="sort">
+<section class="view view-sort hidden" data-view="sort" tabindex="-1">
   <div class="sort-head">
     <h2>Rank this group</h2>
     <p class="field-note">
@@ -15,21 +15,13 @@
     aria-label="Titles to rank, best first"
     aria-orientation="vertical"
   ></ul>
-  <p class="visually-hidden" data-sort-group-live aria-live="polite"></p>
+  <p class="status-slot" data-sort-group-live aria-live="polite"></p>
   <div class="sort-stats">
-    <span class="field-note" data-group-coverage>
-      Coverage: 0 / 0 titles compared (0 not compared)
-    </span>
-    <span class="field-note" data-group-estimate>
-      Baseline target: ~0 group sorts (~2 sorts per title).
-    </span>
-    <span class="field-note">
-      You can stop early — fewer sorts means a less certain ranking.
-    </span>
+    <span class="field-note" data-group-coverage></span>
   </div>
   <div class="flex flex-wrap gap-2">
     <button class="btn" type="button" data-action="submit-sort">
-      Submit ranking
+      Submit group
     </button>
     <button class="btn-ghost" type="button" data-action="skip-sort">
       Skip this group
@@ -39,7 +31,8 @@
       type="button"
       data-action="switch-to-pairwise"
     >
-      Switch to pairwise refine
+      Compare pairs
     </button>
+    <button class="btn-ghost" type="button" data-action="finish">See results</button>
   </div>
 </section>

@@ -12,6 +12,8 @@ import { state } from './state';
 import { showView } from './views';
 import { saveState } from './storage';
 import { renderPair } from './comparison';
+import { canUpload } from './export';
+import { countsLabel } from './progress';
 
 function shouldPreserveScoreSlots(): boolean {
   return state.preserveRange && state.useScorePrior;
@@ -114,8 +116,7 @@ export function buildResultsPayload(): ResultsPayload | null {
 
 /**
  * Send the user back to the comparison step with `row` paired against its
- * least-certain rank neighbour. Shared by the uncertain rows in the results
- * table and by the sidebar chips in renderAnalysisSummary.
+ * least-certain rank neighbour.
  */
 function focusComparisonFor(row: ResultRow, rows: ResultRow[]) {
   if (!state.wasm) return;
@@ -140,25 +141,47 @@ function focusComparisonFor(row: ResultRow, rows: ResultRow[]) {
   renderPair();
 }
 
-function updateSelectionStatus(total: number) {
-  if (!dom.selectionStatus) return;
-  dom.selectionStatus.textContent = `${state.selectedIndices.size} / ${total} selected`;
+function availableRows(payload: ResultsPayload) {
+  return getToken() ? payload.rows.filter(row => canUpload(row, payload)) : [];
+}
+
+export function selectRows(all: boolean) {
+  const payload = state.lastResults;
+  if (!payload || state.upload) return;
+  const rows = all ? availableRows(payload) : [];
+  state.selectedIndices = new Set(rows.filter(row => !state.uploadedIndices.has(row.index))
+    .map(row => row.index));
+  renderResultsTable(payload);
+}
+
+function updateSelectionStatus() {
+  if (!dom.uploadButton) return;
+  const count = state.selectedIndices.size;
+  dom.uploadButton.textContent = count
+    ? `Update ${count} ${count === 1 ? 'score' : 'scores'} on AniList`
+    : 'Update scores on AniList';
+  dom.uploadButton.disabled = count === 0 || !!state.upload;
+}
+
+function needsComparison(row: ResultRow) {
+  return row.rankHigh != null && row.rankLow != null && !!state.wasm &&
+    row.rankHigh - row.rankLow > state.wasm.get_uncertainty_width_target();
 }
 
 export function renderResultsTable(payload: ResultsPayload) {
   if (!dom.rankingsBody) return;
-  dom.rankingsBody.innerHTML = '';
-  // Default to everything selected on the first render only. Inferring intent
-  // from an empty set would silently re-select every row after "Select none"
-  // or after the user unchecks the last one and re-sorts.
-  if (!state.selectionInitialized) {
-    state.selectedIndices = new Set(payload.rows.map((row) => row.index));
+  dom.rankingsBody.replaceChildren();
+  const eligible = new Set(availableRows(payload).map(row => row.index));
+  const selecting = eligible.size > 0;
+  dom.uploadControls?.classList.toggle('hidden', !selecting);
+  dom.rankTable?.classList.toggle('has-selection', selecting);
+  dom.rankTable?.classList.toggle('has-ranges', !!payload.analysis);
+  dom.rangeInfo.forEach(el => el.classList.toggle('hidden', !payload.analysis));
+  if (selecting && !state.selectionInitialized) {
+    state.selectedIndices = eligible;
     state.selectionInitialized = true;
   }
   const config = getScoreConfig(payload.scoreFormat);
-  const analysisReady = Boolean(payload.analysis && state.wasm);
-  const widthTarget =
-    analysisReady && state.wasm ? state.wasm.get_uncertainty_width_target() : null;
   // Every interval is drawn against ranks 1..n, not against its own row, so
   // the bars share one axis and overlaps are legible down the column.
   const total = payload.rows.length;
@@ -215,34 +238,25 @@ export function renderResultsTable(payload: ResultsPayload) {
     rowEl.className = 'rank-row';
     rowEl.setAttribute('role', 'row');
     rowEl.dataset.index = row.index.toString();
-    if (analysisReady && state.wasm && widthTarget != null) {
-      const width = state.wasm.get_uncertainty_width_for(row.index);
-      if (width > widthTarget) {
-        // The amber bar says the row is unsettled; this makes it actionable.
-        rowEl.title = 'Compare this title next';
-        rowEl.addEventListener('click', (event) => {
-          if (event.target instanceof HTMLElement && event.target.closest('input')) {
-            return;
-          }
-          focusComparisonFor(row, payload.rows);
+    const uncertain = needsComparison(row);
+    if (selecting) {
+      const selectCell = document.createElement('span');
+      selectCell.setAttribute('role', 'cell');
+      if (eligible.has(row.index)) {
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.setAttribute('aria-label', `Update ${row.title} on AniList`);
+        checkbox.disabled = !!state.upload || state.uploadedIndices.has(row.index);
+        checkbox.checked = state.selectedIndices.has(row.index);
+        checkbox.addEventListener('change', () => {
+          if (checkbox.checked) state.selectedIndices.add(row.index);
+          else state.selectedIndices.delete(row.index);
+          updateSelectionStatus();
         });
+        selectCell.appendChild(checkbox);
       }
+      rowEl.appendChild(selectCell);
     }
-
-    const selectCell = document.createElement('span');
-    selectCell.setAttribute('role', 'cell');
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.checked = state.selectedIndices.has(row.index);
-    checkbox.addEventListener('change', () => {
-      if (checkbox.checked) {
-        state.selectedIndices.add(row.index);
-      } else {
-        state.selectedIndices.delete(row.index);
-      }
-      updateSelectionStatus(payload.rows.length);
-    });
-    selectCell.appendChild(checkbox);
 
     const ordinalCell = document.createElement('span');
     ordinalCell.className = 'rank-ordinal';
@@ -256,136 +270,81 @@ export function renderResultsTable(payload: ResultsPayload) {
     titleText.className = 'rank-title';
     titleText.textContent = row.title;
     titleCell.appendChild(titleText);
-    if (row.originalScore > 0) {
+    if (uncertain && state.rankMode !== 'group') {
+      const compare = document.createElement('button');
+      compare.type = 'button';
+      compare.className = 'compare-title';
+      compare.textContent = 'Compare';
+      compare.setAttribute('aria-label', `Compare ${row.title} again`);
+      compare.addEventListener('click', () => focusComparisonFor(row, payload.rows));
+      titleCell.appendChild(compare);
+    }
+
+    const scoreCell = document.createElement('span');
+    scoreCell.setAttribute('role', 'cell');
+    scoreCell.className = 'rank-score';
+    scoreCell.textContent = row.newScore > 0 ? formatScore(row.newScore, config) : '—';
+    if (row.originalScore > 0 && Math.abs(row.newScore - row.originalScore) > 0.001) {
       const delta = row.newScore - row.originalScore;
       const deltaEl = document.createElement('span');
       deltaEl.className =
         'rank-delta ' +
-        (delta > 0.001 ? 'is-up' : delta < -0.001 ? 'is-down' : 'is-flat');
+        (delta > 0 ? 'is-up' : 'is-down');
       // U+2212, not a hyphen: at 12px a hyphen reads as a separator. The
       // colour carries the direction, so there is no arrow glyph either.
-      const sign = delta > 0.001 ? '+' : delta < -0.001 ? '\u2212' : '';
+      const sign = delta > 0 ? '+' : '\u2212';
       deltaEl.textContent = `${sign}${formatScore(Math.abs(delta), config)}`;
-      titleCell.appendChild(deltaEl);
+      deltaEl.title = `Original score ${formatScore(row.originalScore, config)}`;
+      scoreCell.append(' ', deltaEl);
     }
 
-    let axisCell: HTMLSpanElement;
+    rowEl.append(ordinalCell, titleCell);
     if (row.rankLow && row.rankHigh) {
-      axisCell = document.createElement('span');
+      const axisCell = document.createElement('span');
       axisCell.className = 'rank-axis';
       const base = document.createElement('span');
       base.className = 'rank-axis-base';
       const span = row.rankHigh - row.rankLow + 1;
       const left = ((row.rankLow - 1) / total) * 100;
       const bar = document.createElement('span');
-      bar.className = span >= 3 ? 'rank-axis-bar is-wide' : 'rank-axis-bar';
+      bar.className = uncertain ? 'rank-axis-bar is-wide' : 'rank-axis-bar';
       bar.style.left = `${left}%`;
       bar.style.width = `${(span / total) * 100}%`;
       const label = document.createElement('span');
       label.className = 'rank-axis-label';
-      label.style.left = `${left}%`;
       label.textContent = `${row.rankLow}\u2013${row.rankHigh}`;
-      axisCell.append(base, bar, label);
-    } else {
-      axisCell = document.createElement('span');
-      axisCell.className = 'rank-axis-empty';
-      axisCell.textContent = '—';
+      const track = document.createElement('span');
+      track.className = 'rank-track';
+      track.append(base, bar);
+      axisCell.append(track, label);
+      axisCell.setAttribute('role', 'cell');
+      rowEl.appendChild(axisCell);
     }
-    axisCell.setAttribute('role', 'cell');
-
-    const scoreCell = document.createElement('span');
-    scoreCell.className = 'rank-score';
-    scoreCell.setAttribute('role', 'cell');
-    scoreCell.textContent =
-      row.newScore > 0 ? formatScore(row.newScore, config) : '—';
-
-    rowEl.append(selectCell, ordinalCell, titleCell, axisCell, scoreCell);
+    rowEl.appendChild(scoreCell);
     dom.rankingsBody!.appendChild(rowEl);
   });
-  updateSelectionStatus(payload.rows.length);
-  updateResultsHeadline();
+  updateSelectionStatus();
+  if (dom.resultsHeadline) dom.resultsHeadline.textContent = `Ranking · ${countsLabel()}`;
 }
 
-function updateResultsHeadline() {
-  if (!dom.resultsHeadline) return;
-  // The stability qualifier that used to live here is now the Top-K lock-in
-  // stat in the sidebar; repeating it turned the 34px headline into a
-  // paragraph.
-  const count = state.comparisons.length;
-  dom.resultsHeadline.textContent = `Ranking after ${count} ${
-    count === 1 ? 'comparison' : 'comparisons'
-  }`;
-}
-
-export function renderAnalysisSummary(payload: ResultsPayload) {
-  const stats = [dom.statMedian, dom.statTopK, dom.statSamples, dom.statPairs];
-  if (!payload.analysis || !state.wasm || !state.wasm.get_uncertainty_ready()) {
-    for (const stat of stats) {
-      if (stat) stat.textContent = '—';
-    }
-    dom.uncertainCallout?.classList.add('hidden');
-    if (dom.uncertainChips) dom.uncertainChips.innerHTML = '';
-    return;
+function renderAnalysisSummary(payload: ResultsPayload) {
+  const { analysis, rows } = payload;
+  dom.uncertainCallout?.classList.add('hidden');
+  if (!analysis || !state.wasm) return;
+  const width = state.wasm.get_uncertainty_median_width();
+  if (dom.statMedian) dom.statMedian.textContent = `${width} ${width === 1 ? 'rank' : 'ranks'}`;
+  if (dom.statSamples) dom.statSamples.textContent = String(analysis.samples);
+  const top = analysis.topK;
+  dom.statTopK?.parentElement?.classList.toggle('hidden', top >= rows.length);
+  if (top < rows.length && dom.statTopK && dom.statTopLabel) {
+    dom.statTopLabel.textContent = `In the top ${top} in at least 80% of samples`;
+    dom.statTopK.textContent = `${state.wasm.get_topk_stable_count(0.8)} of ${top}`;
   }
-  const medianWidth = state.wasm.get_uncertainty_median_width();
-  const p90Width = state.wasm.get_uncertainty_p90_width();
-  const widthTarget = state.wasm.get_uncertainty_width_target();
-  const topKSize = payload.analysis.topK;
-  const topKThreshold = 0.8;
-  const topKRows = Math.min(topKSize, payload.rows.length);
-  const topKStable = state.wasm.get_topk_stable_count(topKThreshold);
-  const topKTarget = Math.max(1, Math.floor(topKSize * 0.7));
-  const stable =
-    medianWidth <= widthTarget && topKStable >= topKTarget && topKRows > 0;
-  const groupOnly = state.rankMode === 'group' && state.rankPhase === 'group';
-
-  if (dom.statMedian) {
-    dom.statMedian.innerHTML = `${medianWidth} <span class="stat-unit">ranks · p90 ${p90Width}</span>`;
+  const count = rows.filter(needsComparison).length;
+  if (count > 0 && dom.uncertainBody) {
+    dom.uncertainBody.textContent = `${count} ${count === 1 ? 'title has a wide range' : 'titles have wide ranges'}.`;
+    dom.uncertainCallout?.classList.remove('hidden');
   }
-  if (dom.statTopK) {
-    const pct = topKRows > 0 ? (topKStable / topKRows) * 100 : 0;
-    dom.statTopK.innerHTML = `${pct.toFixed(1)}<span class="stat-unit">%</span>`;
-  }
-  if (dom.statSamples) {
-    dom.statSamples.textContent = payload.analysis.samples.toString();
-  }
-  if (dom.statPairs) {
-    dom.statPairs.textContent = state.comparisons.length.toString();
-  }
-  if (dom.uncertainBody) {
-    if (groupOnly) {
-      dom.uncertainBody.textContent = stable
-        ? 'The ranking is stable. If a group looks incorrect, do more group sorts.'
-        : 'The ranking needs more data. Do more group sorts to make the confidence intervals smaller.';
-    } else {
-      dom.uncertainBody.textContent = stable
-        ? 'The ranking is stable. If a title looks incorrect, click it below to compare it again.'
-        : 'The ranking needs more comparisons. Click a title below to compare it with its nearest neighbor.';
-    }
-  }
-  if (dom.uncertainChips) {
-    dom.uncertainChips.innerHTML = '';
-    // Group mode has no pair queue to seed, so the callout body is the whole
-    // advice; chips would point at comparisons the user cannot answer yet.
-    if (!groupOnly) {
-      const rowByIndex = new Map(payload.rows.map((row) => [row.index, row]));
-      const limit = Math.min(6, payload.rows.length);
-      for (let i = 0; i < limit; i += 1) {
-        const idx = state.wasm.get_uncertainty_order_index(i);
-        if (idx < 0) break;
-        const row = rowByIndex.get(idx);
-        if (!row) continue;
-        const width = state.wasm.get_uncertainty_width_for(idx);
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'analysis-chip';
-        button.textContent = `#${row.rank} ${row.title} (CI ${width})`;
-        button.addEventListener('click', () => focusComparisonFor(row, payload.rows));
-        dom.uncertainChips.appendChild(button);
-      }
-    }
-  }
-  dom.uncertainCallout?.classList.remove('hidden');
 }
 
 // Forward declaration for tier list rendering
@@ -396,21 +355,16 @@ export function setRenderTierListCallback(fn: (payload: ResultsPayload) => void)
 }
 
 export function showResults() {
-  const payload = buildResultsPayload();
+  const payload = state.lastResults ?? buildResultsPayload();
   if (!payload) return;
   state.lastResults = payload;
   renderResultsTable(payload);
   renderAnalysisSummary(payload);
   if (renderTierListCallback) renderTierListCallback(payload);
 
-  // Show upload button only if connected to AniList
-  if (dom.uploadButton) {
-    if (getToken()) {
-      dom.uploadButton.classList.remove('hidden');
-    } else {
-      dom.uploadButton.classList.add('hidden');
-    }
+  if (dom.runAnalysisButton) {
+    dom.runAnalysisButton.disabled = !state.comparisons.length && !state.priorComparisons.length;
+    dom.runAnalysisButton.textContent = payload.analysis ? 'Recalculate rank ranges' : 'Calculate rank ranges';
   }
-
   showView('results');
 }

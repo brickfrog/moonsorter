@@ -2,9 +2,9 @@ import { setStatus, suggestAnalysisSamples, suggestAnalysisIterations, suggestTo
 import { getScoreConfig } from '../lib/scores';
 import type { Entry, RankingHistoryEntry, StartOptions, ScoreConfig } from '../lib/types';
 import { dom } from './dom';
-import { state } from './state';
+import { resetState, state } from './state';
 import { saveState } from './storage';
-import { showView } from './views';
+import { cancelImport } from './import';
 import { updateProgress } from './progress';
 import { ensureWasm, applyPriorRanking, applyHistoryEntry, resolvePairPolicy } from './wasm';
 import { updateListView } from './list';
@@ -18,7 +18,10 @@ function applyAnalysisDefaults(total: number) {
   state.analysisTopK = suggestedTopKVal;
   state.analysisMaxIter = suggestedIterations;
   if (dom.analysisSamples) dom.analysisSamples.value = suggestedSamples.toString();
-  if (dom.analysisTopK) dom.analysisTopK.value = suggestedTopKVal.toString();
+  if (dom.analysisTopK) {
+    dom.analysisTopK.value = suggestedTopKVal.toString();
+    dom.analysisTopK.max = String(total);
+  }
   if (dom.analysisMaxIter) dom.analysisMaxIter.value = suggestedIterations.toString();
 }
 
@@ -80,6 +83,17 @@ export async function startRanking(options: StartOptions) {
     return;
   }
 
+  const draft = state.pendingImport;
+  const wasmApi = await ensureWasm();
+  if (state.pendingImport !== draft) return;
+  if (!wasmApi.create_ranker(cleaned.length)) {
+    throw new Error('Could not start this ranking. Try another list.');
+  }
+  cancelImport();
+  resetState();
+  state.wasm = wasmApi;
+  state.listSource = options.source;
+  state.currentFilters = options.filters ?? {};
   state.items = cleaned;
   state.comparisons = options.comparisons ? options.comparisons.slice() : [];
   state.priorComparisons = options.priorComparisons
@@ -109,78 +123,25 @@ export async function startRanking(options: StartOptions) {
     state.rankPhase = options.rankPhase ?? 'group';
   }
   state.rankObjective = options.rankObjective ?? state.rankObjective;
-  state.modeChosen = options.modeChosen ?? state.modeChosen;
+  state.modeChosen = true;
   applyAnalysisDefaults(state.items.length);
-  state.analysisComputedAt = null;
-  if (dom.analysisStatus) {
-    dom.analysisStatus.textContent = '';
-  }
-
+  setStatus(dom.analysisStatus, '');
+  setStatus(dom.uploadStatus, '');
+  setStatus(dom.compareStatus, '');
+  setStatus(dom.sortLive, '');
+  setStatus(dom.tierStatus, '');
 
   const config = getScoreConfig(state.scoreFormat);
   if (state.useScorePrior && state.priorComparisons.length === 0) {
     state.priorComparisons = buildScorePriors(state.items, config);
   }
 
-  console.info('[rank] starting ranking', {
-    count: state.items.length,
-    sample: state.items.slice(0, 3).map((entry) => entry.title),
-    comparisons: state.comparisons.length,
-    priors: state.priorComparisons.length,
-    scoreFormat: state.scoreFormat,
-    mediaType: state.mediaType,
-  });
-
-  const wasmApi = await ensureWasm();
-  try {
-    const ok = wasmApi.create_ranker(state.items.length);
-    if (!ok) {
-      console.error('[rank] create_ranker returned false');
-      setStatus(dom.listStatus, 'Moonsorter did not create the ranker. Reload the page and try again.');
-      return;
-    }
-    wasmApi.set_uncertainty_prior(state.uncertaintyPrior);
-    wasmApi.set_pair_policy(resolvePairPolicy());
-  } catch (error) {
-    console.error('[rank] create_ranker threw', error);
-    setStatus(
-      dom.listStatus,
-      error instanceof Error
-        ? `The ranker did not start: ${error.message}`
-        : 'The ranker did not start. Reload the page and try again.',
-    );
-    return;
-  }
-
-  if (state.priorComparisons.length > 0) {
-    console.info('[rank] applying priors', state.priorComparisons.length);
-    state.priorComparisons.forEach((entry) => {
-      const ok = applyPriorRanking(wasmApi, entry.indices);
-      if (!ok) {
-        console.warn('[rank] failed to apply prior', entry);
-      }
-    });
-  }
-
-  if (state.comparisons.length > 0) {
-    console.info('[rank] replaying comparisons', state.comparisons.length);
-    state.comparisons.forEach((entry) => {
-      const ok = applyHistoryEntry(wasmApi, entry);
-      if (!ok) {
-        console.warn('[rank] failed to replay comparison', entry);
-      }
-    });
-  }
-
+  wasmApi.set_uncertainty_prior(state.uncertaintyPrior);
+  wasmApi.set_pair_policy(resolvePairPolicy());
+  for (const entry of state.priorComparisons) applyPriorRanking(wasmApi, entry.indices);
+  for (const entry of state.comparisons) applyHistoryEntry(wasmApi, entry);
   saveState();
   updateProgress();
   updateListView();
-  // A session restored from storage or a .session file already carries its
-  // method, so it goes straight to the comparison surface. Everything else
-  // waits on the List view until the reader presses "Start comparing".
-  if (state.modeChosen) {
-    enterActiveStep();
-  } else {
-    showView('list');
-  }
+  enterActiveStep();
 }

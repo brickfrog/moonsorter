@@ -1,52 +1,21 @@
-import { dom, type Views, type ViewKey, type NavTarget } from './dom';
+import { dom, type ViewKey } from './dom';
 import { state } from './state';
 
-/**
- * The app has three named views. `sort` is not a fourth destination: it is the
- * group-sort form of Compare, so the nav resolves `compare` to whichever of
- * the two the current ranking method is using.
- */
-export function canCompare(): boolean {
-  return !!state.wasm && state.items.length > 1;
-}
-
-export function canShowResults(): boolean {
-  return !!state.lastResults;
-}
-
-/** Which comparison surface the current method wants. */
-export function activeCompareView(): Extract<ViewKey, 'compare' | 'sort'> {
-  return state.rankMode === 'pairwise' || state.rankPhase === 'pairwise'
-    ? 'compare'
-    : 'sort';
-}
-
-function navKeyFor(view: ViewKey): NavTarget {
-  if (view === 'sort') return 'compare';
-  return view;
-}
-
-export function sessionLabel(): string {
-  if (state.items.length === 0) return '';
-  const source = state.listSource ?? 'list';
-  const noun = state.items.length === 1 ? 'title' : 'titles';
-  return `· ${source}, ${state.items.length} ${noun}`;
+export function activeCompareView(): 'compare' | 'sort' {
+  return state.rankPhase === 'pairwise' ? 'compare' : 'sort';
 }
 
 export function updateChrome(active: ViewKey) {
+  const ready = !!state.wasm && state.items.length > 1 && !state.pendingImport;
   if (dom.sessionLabel) {
-    dom.sessionLabel.textContent = sessionLabel();
+    dom.sessionLabel.textContent = active === 'list' || !ready ? ''
+      : `· ${state.listSource}, ${state.items.length} titles`;
   }
-  const activeNav = navKeyFor(active);
-  dom.navButtons.forEach((button) => {
-    const target = button.getAttribute('data-view-target') as NavTarget | null;
-    if (!target) return;
-    const enabled =
-      target === 'list' ||
-      (target === 'compare' && canCompare()) ||
-      (target === 'results' && canShowResults());
-    button.disabled = !enabled;
-    if (target === activeNav) {
+  dom.navButtons.forEach(button => {
+    const target = button.dataset.viewTarget;
+    button.disabled = target !== 'list' && (!ready ||
+      (target === 'results' && !state.lastResults && !state.comparisons.length));
+    if (target === (active === 'sort' ? 'compare' : active)) {
       button.setAttribute('aria-current', 'page');
     } else {
       button.removeAttribute('aria-current');
@@ -55,38 +24,14 @@ export function updateChrome(active: ViewKey) {
 }
 
 export function showView(name: ViewKey) {
-  if (dom.loading) {
-    dom.loading.classList.add('hidden');
+  dom.loading?.classList.add('hidden');
+  const changed = dom.views[name]?.classList.contains('hidden');
+  for (const [key, view] of Object.entries(dom.views)) {
+    view?.classList.toggle('hidden', key !== name);
   }
-  (Object.keys(dom.views) as Array<keyof Views>).forEach((key) => {
-    dom.views[key]?.classList.toggle('hidden', key !== name);
-  });
   updateChrome(name);
-}
-
-/**
- * Nav-bar navigation. Unreachable targets fall back to the nearest view that
- * is actually available and say why, rather than showing an empty screen.
- */
-export function navigateView(target: NavTarget) {
-  if (target === 'compare') {
-    if (!canCompare()) {
-      showView('list');
-      if (dom.listStatus) {
-        dom.listStatus.textContent =
-          'Import a list first. Then choose a method and start comparing.';
-      }
-      return;
-    }
-    showView(activeCompareView());
-    return;
+  if (changed) {
+    window.scrollTo(0, 0);
+    dom.views[name]?.focus({ preventScroll: true });
   }
-  if (target === 'results' && !canShowResults()) {
-    showView(canCompare() ? activeCompareView() : 'list');
-    if (dom.listStatus) {
-      dom.listStatus.textContent = 'Answer a few comparisons to see results.';
-    }
-    return;
-  }
-  showView(target);
 }

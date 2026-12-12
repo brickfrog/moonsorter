@@ -4,6 +4,8 @@
   "version": "0.0.1",
   "scripts": {
     "test": "bun test",
+    "check": "tsc --noEmit --skipLibCheck",
+    "test:ui": "node --test tests/ui.mjs",
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
@@ -14,7 +16,10 @@
     "html2canvas": "^1.4.1"
   },
   "devDependencies": {
+    "@types/bun": "^1.4.5",
     "autoprefixer": "^10.5.0",
-    "tailwindcss": "3.4.17"
+    "playwright": "^1.66.0",
+    "tailwindcss": "3.4.17",
+    "typescript": "5.9.3"
   }
 }

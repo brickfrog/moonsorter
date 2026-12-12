@@ -1,32 +1,28 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { withBase } from '../lib/utils';
 ---
-<Layout title="AniList authorization" views={false}>
+<Layout title="Connect to AniList" views={false}>
   <section class="view list-main">
-    <span class="eyebrow mb-3">Connecting</span>
-    <h1 class="list-headline">Moonsorter connects to AniList</h1>
-    <p class="list-lede">
-      Moonsorter completes the authorization. Then your browser goes back to the
-      main page.
-    </p>
-    <p class="status-slot" data-auth-status role="status" aria-live="polite"></p>
+    <h1 class="list-headline" data-auth-status role="status">Connecting to AniList…</h1>
+    <a class="hidden" data-auth-back href={withBase()}>Back to list</a>
   </section>
-
   <script>
     import { consumeAuthResponse } from '../lib/auth';
 
-    const status = document.querySelector('[data-auth-status]');
-    const baseUrl = document.body.dataset.baseUrl || '';
-
-    consumeAuthResponse()
-      .then((token) => {
-        window.location.replace(baseUrl || '/');
-      })
-      .catch((error) => {
-        if (status) {
-          status.textContent =
-            error instanceof Error ? error.message : 'Authorization failed.';
+    async function connect() {
+      try {
+        if (await consumeAuthResponse()) {
+          window.location.replace(document.body.dataset.baseUrl || '/');
+          return;
         }
-      });
+      } catch (error) {
+        console.warn('AniList authorization failed', error);
+      }
+      const status = document.querySelector('[data-auth-status]');
+      if (status) status.textContent = 'Could not connect to AniList.';
+      document.querySelector('[data-auth-back]')?.classList.remove('hidden');
+    }
+    connect();
   </script>
 </Layout>

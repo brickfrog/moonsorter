@@ -1,89 +1,62 @@
 import { setStatus } from '../lib/utils';
 import { dom } from './dom';
 import { state, resetState } from './state';
-import { loadState, clearStoredState } from './storage';
-import { showView } from './views';
+import { loadState, clearStoredState, buildSavedState } from './storage';
+import { showView, activeCompareView } from './views';
 import { openModal } from './modal';
 import { updateProgress } from './progress';
 import { updateListView } from './list';
 import { startRanking } from './ranking';
+import { cancelImport } from './import';
+import { sessionStartOptions, downloadSession } from './export';
+import type { SavedState } from '../lib/types';
 
-export function resumeSession(): boolean {
-  const saved = loadState();
-  if (!saved) {
-    setStatus(dom.listStatus, 'There is no saved session.');
-    return false;
-  }
-  state.pendingStart = null;
-  state.listSource = 'saved session';
-
-  if (dom.includeUnscored) dom.includeUnscored.checked = saved.includeUnscored;
-  if (dom.preserveRange) dom.preserveRange.checked = saved.preserveRange;
-  if (dom.scoreFormat) dom.scoreFormat.value = saved.scoreFormat;
-  if (dom.mediaType) dom.mediaType.value = saved.mediaType;
-  if (dom.importMode && saved.importMode) dom.importMode.value = saved.importMode;
-  if (dom.importCount && Number.isFinite(saved.sliceCount)) {
-    dom.importCount.value = saved.sliceCount.toString();
-  }
-  if (dom.useScorePrior) dom.useScorePrior.checked = saved.useScorePrior;
-  if (dom.exploration) dom.exploration.value = saved.explorationEpsilon.toString();
-  if (dom.uncertaintyPrior) {
-    dom.uncertaintyPrior.value = saved.uncertaintyPrior.toString();
-  }
-  if (dom.scratchGoal && saved.rankObjective) {
-    dom.scratchGoal.value = saved.rankObjective;
-  }
-
-  const resolvedModeChosen = saved.modeChosen ?? true;
-  startRanking({
-    list: saved.items,
-    comparisons: saved.comparisons,
-    priorComparisons: saved.priorComparisons,
-    scoreFormat: saved.scoreFormat,
-    preserveRange: saved.preserveRange,
-    includeUnscored: saved.includeUnscored,
-    mediaType: saved.mediaType,
-    useScorePrior: saved.useScorePrior,
-    importMode: saved.importMode,
-    sliceCount: saved.sliceCount,
-    explorationEpsilon: saved.explorationEpsilon,
-    uncertaintyPrior: saved.uncertaintyPrior,
-    rankGoal: saved.rankGoal,
-    rankMode: saved.rankMode,
-    rankPhase: saved.rankPhase,
-    rankObjective: saved.rankObjective,
-    modeChosen: resolvedModeChosen,
-  })
-    .then(() => {
-      setStatus(dom.listStatus, 'Moonsorter resumed the session.');
-    })
-    .catch((error) => {
-      setStatus(
-        dom.listStatus,
-        error instanceof Error ? error.message : 'The resume failed. Try again.',
-      );
-    });
-  return true;
+export function continueRanking() {
+  cancelImport();
+  updateListView();
+  showView(activeCompareView());
 }
 
-export function clearSession() {
-  if (dom.startOverModal) {
-    openModal(dom.startOverModal);
+function hasActiveSession() {
+  return state.items.length > 0 && state.listSource !== 'demo list';
+}
+
+export function saveSessionFile() {
+  const session = hasActiveSession() ? buildSavedState() : loadState();
+  if (session) downloadSession(session);
+}
+
+export async function resumeSession(saved?: SavedState) {
+  if (!saved && hasActiveSession()) return continueRanking();
+  const session = saved ?? loadState();
+  if (!session) {
+    setStatus(dom.listStatus, 'No saved ranking found.');
+    return;
   }
+  try {
+    await startRanking(sessionStartOptions(session));
+  } catch {
+    setStatus(dom.listStatus, 'Could not restore this ranking. Try another session file.');
+  }
+}
+
+let clearSaved = false;
+
+export function clearSession(saved = false) {
+  clearSaved = saved;
+  setStatus(dom.clearTitle, saved ? 'Clear the saved ranking?' : 'Clear this ranking?');
+  if (dom.startOverModal) openModal(dom.startOverModal);
 }
 
 export function performClearSession() {
-  clearStoredState();
-  resetState();
-  if (dom.analysisStatus) {
-    dom.analysisStatus.textContent = '';
+  if (clearSaved || state.listSource !== 'demo list') clearStoredState();
+  if (!clearSaved || hasActiveSession()) {
+    const draft = state.pendingImport;
+    resetState();
+    if (clearSaved) state.pendingImport = draft;
+    updateProgress();
   }
-  setStatus(dom.listStatus, 'Moonsorter cleared the session.');
-  // resetState() drops the ranker, so the progress bar would otherwise keep
-  // showing the cleared session's counts.
-  updateProgress();
-  // resetState() also emptied the list, so the headline, the count and the
-  // start button all still describe the session that just went away.
+  setStatus(dom.listStatus, '');
   updateListView();
   showView('list');
 }

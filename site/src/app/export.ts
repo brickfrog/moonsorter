@@ -1,35 +1,27 @@
 import { setStatus } from '../lib/utils';
 import { escapeCsv } from '../lib/csv';
-import type { SavedState, StartOptions } from '../lib/types';
+import type { ResultRow, ResultsPayload, SavedState, StartOptions } from '../lib/types';
 import { dom } from './dom';
 import { state } from './state';
-import { buildResultsPayload } from './results';
-import { buildSavedState, normalizeSavedState, SESSION_VERSION } from './storage';
+import { buildSavedState, normalizeSavedState, isSavedState } from './storage';
 
-/**
- * Scores to write back to AniList.
- *
- * Built from the same rows the results table renders, so an uploaded score can
- * never disagree with the score the user was shown. Selection and the unscored
- * filter choose *which* rows are sent; they must not influence *how* a score is
- * computed, which depends on rank across the whole ranked set.
- */
-export function buildUploadPayload() {
-  const payload = buildResultsPayload();
-  if (!payload) return [];
-  const useSelection = state.lastResults != null;
-  if (useSelection && state.selectedIndices.size === 0) {
-    return [];
-  }
-  return payload.rows
-    .filter((row) => row.mediaId != null)
-    .filter((row) => !useSelection || state.selectedIndices.has(row.index))
-    .filter((row) => state.includeUnscored || row.originalScore > 0)
-    .map((row) => ({ mediaId: row.mediaId as number, score: row.newScore }));
+export function canUpload(row: ResultRow, payload: ResultsPayload) {
+  return row.mediaId != null && Number.isSafeInteger(row.mediaId) && row.mediaId > 0 &&
+    (payload.includeUnscored || row.originalScore > 0);
 }
 
-export function downloadSession() {
-  const payload = buildSavedState();
+// Only the snapshot used to render the table is eligible for upload. Every
+// edit invalidates it, including undo, redo and switching to a different list.
+export function buildUploadPayload() {
+  const payload = state.lastResults;
+  if (!payload) return [];
+  return payload.rows
+    .filter(row => canUpload(row, payload) && state.selectedIndices.has(row.index) &&
+      !state.uploadedIndices.has(row.index))
+    .map(row => ({ index: row.index, mediaId: row.mediaId!, score: row.newScore }));
+}
+
+export function downloadSession(payload = buildSavedState()) {
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: 'application/json',
   });
@@ -43,55 +35,14 @@ export function downloadSession() {
   URL.revokeObjectURL(url);
 }
 
-/** One recorded decision: `{ indices: number[]; tie?: boolean }`. */
-function isHistoryEntry(entry: unknown): boolean {
-  if (typeof entry !== 'object' || entry === null) return false;
-  if (!('indices' in entry) || !Array.isArray(entry.indices)) return false;
-  if (!entry.indices.every((index) => typeof index === 'number')) return false;
-  if (!('tie' in entry)) return true;
-  return entry.tie === undefined || typeof entry.tie === 'boolean';
-}
-
-/**
- * Parses a downloaded `.session` file back into a resumable state.
- *
- * The file is user-supplied and may be hand-edited, truncated, or from another
- * app entirely, so every structural assumption the ranker depends on is checked
- * here; anything else returns null rather than throwing at the caller.
- * A missing `version` predates versioning and is treated as version 1.
- */
 export function loadSessionFile(text: string): SavedState | null {
-  let parsed: unknown;
   try {
-    parsed = JSON.parse(text);
+    const parsed: unknown = JSON.parse(text);
+    if (!isSavedState(parsed) || parsed.items.length < 2) return null;
+    return normalizeSavedState({ ...parsed, priorComparisons: parsed.priorComparisons ?? [] });
   } catch {
     return null;
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return null;
-  }
-  if ('version' in parsed && parsed.version !== undefined && parsed.version !== SESSION_VERSION) {
-    return null;
-  }
-  if (!('items' in parsed) || !Array.isArray(parsed.items) || !parsed.items.length) {
-    return null;
-  }
-  const titled = parsed.items.every(
-    (item) =>
-      typeof item === 'object' &&
-      item !== null &&
-      'title' in item &&
-      typeof item.title === 'string',
-  );
-  if (!titled) return null;
-  if (!('comparisons' in parsed) || !Array.isArray(parsed.comparisons)) return null;
-  if (!parsed.comparisons.every(isHistoryEntry)) return null;
-  if (!('priorComparisons' in parsed) || !Array.isArray(parsed.priorComparisons)) {
-    return null;
-  }
-  if (!parsed.priorComparisons.every(isHistoryEntry)) return null;
-  // Shape verified above; normalizeSavedState supplies every remaining default.
-  return normalizeSavedState(parsed as SavedState);
 }
 
 /**
@@ -101,6 +52,7 @@ export function loadSessionFile(text: string): SavedState | null {
  */
 export function sessionStartOptions(saved: SavedState): StartOptions {
   return {
+    source: 'saved session',
     list: saved.items,
     comparisons: saved.comparisons,
     priorComparisons: saved.priorComparisons,

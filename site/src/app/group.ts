@@ -1,11 +1,9 @@
 import { setStatus } from '../lib/utils';
 import { dom } from './dom';
 import { state } from './state';
-import { saveState } from './storage';
-import { updateProgress, updateGroupCoverage } from './progress';
+import { recordChange, updateGroupCoverage } from './progress';
 import { applyRanking } from './wasm';
 import { showView } from './views';
-import { renderPair } from './comparison';
 
 export function buildRandomGroup(size: number): number[] {
   const pool = Array.from({ length: state.items.length }, (_, i) => i);
@@ -21,12 +19,6 @@ export function updateModeUI() {
   const showSwitch =
     state.rankMode === 'group-pairwise' && state.rankPhase === 'group';
   dom.switchToPairwise.classList.toggle('hidden', !showSwitch);
-  if (dom.resumeButton) {
-    dom.resumeButton.textContent =
-      state.rankMode === 'pairwise' || state.rankPhase === 'pairwise'
-        ? 'Continue the comparisons'
-        : 'Continue the group sorts';
-  }
 }
 
 function renumberRankBadges(container: Element) {
@@ -140,6 +132,7 @@ export function renderSortGroup() {
 export function startGroupSort() {
   if (state.items.length < 2) return;
   const size = Math.min(5, state.items.length);
+  setStatus(dom.sortLive, '');
   state.currentGroup = buildRandomGroup(size);
   updateGroupCoverage();
   updateModeUI();
@@ -161,28 +154,12 @@ export function submitSort() {
   if (!ok) {
     // `dom.listStatus` lives in the List view, which is hidden while sorting —
     // the announcer is the only slot the user can perceive from this screen.
-    setStatus(dom.sortLive, 'Moonsorter did not record the group sort. Do the group sort again.');
+    setStatus(dom.sortLive, 'Could not save this group. Try again.');
     return;
   }
 
-  state.comparisons.push({ indices: orderedIndices });
-  saveState();
-  updateProgress();
-  state.currentGroup = null;
-  if (state.rankMode === 'group' || state.rankPhase === 'group') {
-    startGroupSort();
-    return;
-  }
-  showView('compare');
-  renderPair();
-}
-
-export function skipSort() {
-  state.currentGroup = null;
-  if (state.rankMode === 'group' || state.rankPhase === 'group') {
-    startGroupSort();
-    return;
-  }
-  showView('compare');
-  renderPair();
+  state.comparisons.push({ indices: orderedIndices, group: true });
+  state.redoStack = [];
+  recordChange();
+  startGroupSort();
 }

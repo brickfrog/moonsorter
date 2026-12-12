@@ -5,89 +5,71 @@ import SortGroup from '../components/SortGroup.astro';
 import Rankings from '../components/Rankings.astro';
 ---
 <Layout>
-  {/*
-    The List view starts hidden like every other view: the loading note below
-    is what the reader sees until `rank.ts` runs and calls `showView`. Showing
-    the list first would promise controls that do nothing until the WASM
-    module and the event bindings are in place.
-  */}
-  <section class="view view-list hidden" data-view="list">
+  <section class="view view-list hidden" data-view="list" tabindex="-1">
     <div class="list-main">
-      <h1 class="list-headline" data-list-headline>Rank a list by pairwise comparison</h1>
-      <p class="list-lede">
-        Import from AniList or a CSV, then pick between pairs of titles. Moonsorter fits a
-        Plackett–Luce model to the answers and can bootstrap an 80% rank interval for each title.
+      <h1 class="list-headline" data-list-headline>Rank your list</h1>
+      <p class="list-lede" data-list-intro>
+        Pick a favorite from each pair or put a group of titles in order.
       </p>
-
+      <div class="list-actions hidden" data-saved-actions>
+        <button class="btn" type="button" data-action="resume">Resume ranking</button>
+        <button class="btn-ghost" type="button" data-action="save-session">Save session</button>
+        <button class="text-action" type="button" data-action="clear">Clear saved ranking</button>
+      </div>
       <div class="list-actions">
-        <button class="btn btn-lg" type="button" data-action="start" disabled>
-          Start comparing
-        </button>
-        <button class="btn-ghost btn-lg" type="button" data-action="connect" data-requires="disconnected">
-          Connect AniList
-        </button>
-        <button class="btn-ghost btn-lg" type="button" data-action="import" data-anilist-only data-requires="connected">
-          Import from AniList
-        </button>
-        <button class="btn-ghost btn-lg" type="button" data-action="csv">
-          Upload CSV
-        </button>
-        <button class="btn-ghost btn-lg" type="button" data-action="import-csv" data-csv-only>
-          Import from CSV
-        </button>
-        <button class="btn-ghost btn-lg" type="button" data-action="demo">
-          Use the demo list
-        </button>
+        <button class="btn-ghost btn-lg" type="button" data-action="connect" data-requires="disconnected">Connect AniList</button>
+        <select id="media-type" aria-label="Media type" data-requires="connected">
+          <option value="ANIME">Anime</option>
+          <option value="MANGA">Manga</option>
+        </select>
+        <button class="btn-ghost btn-lg" type="button" data-action="import" data-requires="connected">Import from AniList</button>
+        <button class="btn-ghost btn-lg" type="button" data-action="csv">Choose CSV</button>
+        <input class="hidden" id="csv-file" type="file" accept=".csv,text/csv" />
+        <button class="btn-ghost btn-lg" type="button" data-action="demo">Use demo list</button>
+        <button class="btn-ghost hidden" type="button" data-action="continue-demo">Continue demo</button>
       </div>
-
-      <p class="status-slot list-status" data-list-status role="status" aria-live="polite"></p>
-
-      <div class="list-table-head">
-        <span class="eyebrow">Your list<span data-list-count></span></span>
-        <span class="eyebrow">Seed score</span>
-      </div>
-      <div data-list-body>
-        <p class="list-empty">Nothing imported yet.</p>
+      <p class="status-slot" data-list-status role="status"></p>
+      <button class="text-action hidden" type="button" data-action="include-excluded"></button>
+      <div class="list-actions list-secondary">
+        <label class="text-action">
+          Restore session file
+          <input class="visually-hidden" type="file" accept=".session,application/json" data-session-file />
+        </label>
+        <button class="text-action" type="button" data-action="logout" data-requires="connected">Disconnect AniList</button>
       </div>
     </div>
 
-    <aside class="list-aside">
-      <div class="aside-group">
-        <span class="eyebrow">Method</span>
+    <aside class="list-aside" data-list-settings>
+      <fieldset class="aside-group">
+        <legend class="section-title">Method</legend>
         <label class="method-option">
           <input type="radio" name="rank-method" data-rank-mode="pairwise" checked />
           <span>
-            <span class="method-title">Pairwise</span>
-            <span class="method-desc">A or B, chosen by expected information gain.</span>
+            <span class="method-title">Compare pairs</span>
+            <span class="method-desc">Choose the title you prefer.</span>
           </span>
         </label>
         <label class="method-option">
           <input type="radio" name="rank-method" data-rank-mode="group" />
           <span>
-            <span class="method-title">Group sort</span>
-            <span class="method-desc">Drag batches of five into order.</span>
+            <span class="method-title">Sort groups</span>
+            <span class="method-desc">Put up to five titles in order.</span>
           </span>
         </label>
         <label class="method-option">
           <input type="radio" name="rank-method" data-rank-mode="group-pairwise" />
           <span>
-            <span class="method-title">Group, then refine</span>
-            <span class="method-desc">Batches first, pairs for the close calls.</span>
+            <span class="method-title">Groups, then pairs</span>
+            <span class="method-desc">Sort groups first, then compare close calls.</span>
           </span>
         </label>
-      </div>
+      </fieldset>
 
-      <div class="aside-group">
-        <span class="eyebrow">Priors</span>
-        {/*
-          This checkbox carries the whole rescore-vs-scratch decision now. With
-          it on, your current scores seed the model; with it off the ranking
-          starts from nothing. The method radios above are unaffected either
-          way — they choose the interaction style and nothing else.
-        */}
+      <fieldset class="aside-group">
+        <legend class="section-title">Scores</legend>
         <label class="check-row">
           <input id="use-score-prior" type="checkbox" checked />
-          <span>Use existing scores as priors</span>
+          <span>Start with my existing scores</span>
         </label>
         <label class="check-row">
           <input id="include-unscored" type="checkbox" />
@@ -97,35 +79,28 @@ import Rankings from '../components/Rankings.astro';
           <input id="preserve-range" type="checkbox" checked />
           <span>Keep original score range</span>
         </label>
-      </div>
+      </fieldset>
 
       <details class="advanced">
         <summary>Advanced</summary>
         <div class="advanced-body">
           <label class="inline-field" data-anilist-only>
-            Media type
-            <select id="media-type">
-              <option value="ANIME">Anime</option>
-              <option value="MANGA">Manga</option>
-            </select>
-          </label>
-          <label class="inline-field" data-anilist-only>
             Import mode
             <select id="import-mode">
               <option value="all">All titles</option>
-              <option value="top">Top slice</option>
-              <option value="bottom">Bottom slice</option>
+              <option value="top">Highest scores</option>
+              <option value="bottom">Lowest scores</option>
               <option value="top-bottom">Top and bottom</option>
             </select>
           </label>
           <label class="inline-field" data-anilist-only>
-            Slice size
+            Number of titles
             <input id="import-count" type="number" min="5" max="100" value="20" />
           </label>
-          <label class="inline-field" data-anilist-only>
+          <label class="inline-field">
             Score scale
             <select id="score-format">
-              <option value="AUTO">Use the AniList format (automatic)</option>
+              <option value="AUTO">Auto</option>
               <option value="POINT_100">100-point</option>
               <option value="POINT_10_DECIMAL">10-point (decimal)</option>
               <option value="POINT_10">10-point</option>
@@ -166,66 +141,49 @@ import Rankings from '../components/Rankings.astro';
             <input id="filter-updated-to" type="number" min="1900" step="1" />
           </label>
           <label class="inline-field">
-            Goal without priors
+            Goal without scores
             <select id="scratch-goal">
-              <option value="full">Rank all the titles</option>
-              <option value="top-k">Find the top tier quickly</option>
+              <option value="full">Rank all titles</option>
+              <option value="top-k">Find favorites</option>
             </select>
           </label>
           <label class="inline-field">
-            <span class="inline-flex items-center gap-2">
-              Exploration rate
-              <span class="help-dot" title="This value sets how frequently Moonsorter asks a random comparison instead of the most informative pair.">?</span>
-            </span>
+            Exploration rate
             <input id="exploration-epsilon" type="number" min="0" max="1" step="0.01" value="0.1" />
           </label>
           <label class="inline-field">
-            <span class="inline-flex items-center gap-2">
-              Uncertainty prior
-              <span class="help-dot" title="This value regularizes the uncertainty scores. A high value makes the pair selection less sensitive to sparse data.">?</span>
-            </span>
+            Uncertainty prior
             <input id="uncertainty-prior" type="number" min="0.1" step="0.1" value="1" />
           </label>
-          <label data-csv-only>
-            CSV file
-            <input id="csv-file" type="file" accept=".csv,text/csv" />
-          </label>
-          <p class="field-note" data-csv-only>
-            The file needs a title column and a score column. A media_id column is optional.
-          </p>
-          <div class="list-actions mt-3" data-anilist-only data-requires="connected">
-            <button class="btn-ghost" type="button" data-action="logout">
-              Disconnect AniList
-            </button>
-          </div>
+          <details class="method-help">
+            <summary>How ranking works</summary>
+            <p class="field-note">
+              Moonsorter uses the Plackett–Luce model to rank titles from your choices.
+              When you start with scores, it usually asks about pairs with the highest
+              expected information gain. The exploration rate sets how often you get
+              a random pair. A higher uncertainty prior reduces the influence of sparse data.
+            </p>
+          </details>
         </div>
       </details>
-
-      <div class="aside-foot">
-        <p>Session saves to this browser after every answer.</p>
-        <div class="list-actions mt-3">
-          <label class="btn-ghost">
-            Restore a .session file
-            <input
-              class="visually-hidden"
-              type="file"
-              accept=".session,application/json"
-              data-session-file
-            />
-          </label>
-          <button class="btn-ghost" type="button" data-action="resume">
-            Resume saved session
-          </button>
-          <button class="btn-ghost" type="button" data-action="clear">
-            Clear saved session
-          </button>
-        </div>
-      </div>
     </aside>
+
+    <div class="list-data">
+      <div class="list-actions hidden" data-list-start>
+        <button class="btn btn-lg" type="button" data-action="start">Start comparing</button>
+      </div>
+      <div class="hidden" data-list-preview>
+        <div class="list-table-head">
+          <span>Title</span>
+          <span>Original score</span>
+        </div>
+        <div data-list-body></div>
+      </div>
+    </div>
   </section>
 
   <section class="view loading-note" data-loading>
-    <p class="field-note">Moonsorter loads the ranking tools.</p>
+    <p class="field-note">Loading…</p>
   </section>
 
   <Comparison />
@@ -242,16 +200,16 @@ import Rankings from '../components/Rankings.astro';
     aria-describedby="early-finish-message"
   >
     <div class="modal-card">
-      <h3 id="early-finish-title">Results can be unreliable</h3>
+      <h3 id="early-finish-title">See the ranking so far?</h3>
       <p class="modal-body" id="early-finish-message" data-early-finish-message>
         <!-- Message will be filled by JS -->
       </p>
       <div class="modal-actions">
         <button class="btn-ghost" type="button" data-action="cancel-finish">
-          Continue the comparisons
+          Keep ranking
         </button>
         <button class="btn" type="button" data-action="confirm-finish">
-          Show the results
+          See results
         </button>
       </div>
     </div>
@@ -267,16 +225,16 @@ import Rankings from '../components/Rankings.astro';
     aria-describedby="start-over-message"
   >
     <div class="modal-card">
-      <h3 id="start-over-title">Start again?</h3>
+      <h3 id="start-over-title">Clear this ranking?</h3>
       <p class="modal-body" id="start-over-message">
-        This action will clear all comparisons and rankings. You cannot undo this action.
+        This deletes the answers and ranking. You can’t undo it.
       </p>
       <div class="modal-actions">
         <button class="btn-ghost" type="button" data-action="cancel-start-over">
           Cancel
         </button>
         <button class="btn" type="button" data-action="confirm-start-over">
-          Start again
+          Clear ranking
         </button>
       </div>
     </div>
