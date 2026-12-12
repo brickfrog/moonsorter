@@ -9,8 +9,8 @@ test "pl_fit converges on simple pairwise case" {
   // A beats B always, B beats C always
   let item_to_idx = { "A": 0, "B": 1, "C": 2 }
   let events : Array[RankingEvent] = [
-    RankingEvent::{ items: ["A", "B"] },
-    RankingEvent::{ items: ["B", "C"] },
+    RankingEvent::{ items: ["A", "B"], },
+    RankingEvent::{ items: ["B", "C"], },
   ]
   let strengths = [0.0, 0.0, 0.0]
   let fitted = pl_fit(3, events, strengths, item_to_idx)
@@ -23,7 +23,7 @@ test "pl_fit converges on simple pairwise case" {
 ///|
 test "pl_fit converges on multi-item ranking" {
   let item_to_idx = { "A": 0, "B": 1, "C": 2 }
-  let events : Array[RankingEvent] = [RankingEvent::{ items: ["A", "B", "C"] }]
+  let events : Array[RankingEvent] = [RankingEvent::{ items: ["A", "B", "C"], }]
   let strengths = [0.0, 0.0, 0.0]
   let fitted = pl_fit(3, events, strengths, item_to_idx)
   inspect(fitted[0] > fitted[1], content="true")
@@ -228,8 +228,8 @@ test "displayed rank stays inside its own confidence interval" {
 test "pl_fit_indexed matches the string-keyed wrapper" {
   let item_to_idx = { "0": 0, "1": 1, "2": 2 }
   let events : Array[RankingEvent] = [
-    RankingEvent::{ items: ["0", "1", "2"] },
-    RankingEvent::{ items: ["1", "0"] },
+    RankingEvent::{ items: ["0", "1", "2"], },
+    RankingEvent::{ items: ["1", "0"], },
   ]
   let via_strings = pl_fit(3, events, [0.0, 0.0, 0.0], item_to_idx)
   let via_indices = pl_fit_indexed(3, [[0, 1, 2], [1, 0]], [0.0, 0.0, 0.0])

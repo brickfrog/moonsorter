@@ -2,9 +2,9 @@
 package "brickfrog/moonsorter/web"
 
 // Values
-pub fn add_comparison(Int, Int, Int) -> Bool
+pub fn add_comparison(Int32, Int32, Int32) -> Bool
 
-pub fn add_to_ranking(Int) -> Unit
+pub fn add_to_ranking(Int32) -> Unit
 
 pub fn clear_ranking() -> Unit
 
@@ -12,51 +12,51 @@ pub fn commit_prior_ranking() -> Bool
 
 pub fn commit_ranking() -> Bool
 
-pub fn compute_tiers(Int) -> Int
+pub fn compute_tiers(Int32) -> Int32
 
-pub fn compute_uncertainty(Int, Int, Int) -> Bool
+pub fn compute_uncertainty(Int32, Int32, Int32) -> Bool
 
-pub fn create_ranker(Int) -> Bool
+pub fn create_ranker(Int32) -> Bool
 
-pub fn get_next_pair_encoded(Double, Double) -> Int
+pub fn get_next_pair_encoded(Double, Double) -> Int32
 
-pub fn get_progress_completed() -> Int
+pub fn get_progress_completed() -> Int32
 
-pub fn get_progress_estimated() -> Int
+pub fn get_progress_estimated() -> Int32
 
-pub fn get_rank_ci_high(Int) -> Int
+pub fn get_rank_ci_high(Int32) -> Int32
 
-pub fn get_rank_ci_low(Int) -> Int
+pub fn get_rank_ci_low(Int32) -> Int32
 
-pub fn get_rank_for(Int) -> Int
+pub fn get_rank_for(Int32) -> Int32
 
-pub fn get_rank_mean(Int) -> Double
+pub fn get_rank_mean(Int32) -> Double
 
-pub fn get_tier_for(Int) -> Int
+pub fn get_tier_for(Int32) -> Int32
 
-pub fn get_topk_confidence(Int) -> Double
+pub fn get_topk_confidence(Int32) -> Double
 
-pub fn get_topk_stable_count(Double) -> Int
+pub fn get_topk_stable_count(Double) -> Int32
 
-pub fn get_uncertainty_median_width() -> Int
+pub fn get_uncertainty_median_width() -> Int32
 
-pub fn get_uncertainty_order_index(Int) -> Int
+pub fn get_uncertainty_order_index(Int32) -> Int32
 
-pub fn get_uncertainty_p90_width() -> Int
+pub fn get_uncertainty_p90_width() -> Int32
 
 pub fn get_uncertainty_ready() -> Bool
 
-pub fn get_uncertainty_samples() -> Int
+pub fn get_uncertainty_samples() -> Int32
 
-pub fn get_uncertainty_top_k() -> Int
+pub fn get_uncertainty_top_k() -> Int32
 
-pub fn get_uncertainty_width_for(Int) -> Int
+pub fn get_uncertainty_width_for(Int32) -> Int32
 
-pub fn get_uncertainty_width_target() -> Int
+pub fn get_uncertainty_width_target() -> Int32
 
-pub fn set_pair_policy(Int) -> Bool
+pub fn set_pair_policy(Int32) -> Bool
 
-pub fn set_sampling_seed(Int) -> Bool
+pub fn set_sampling_seed(Int32) -> Bool
 
 pub fn set_uncertainty_prior(Double) -> Bool
 

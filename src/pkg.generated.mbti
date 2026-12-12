@@ -9,47 +9,47 @@ import {
 // Values
 pub fn bradley_terry_prob(Double, Double) -> Double
 
-pub fn estimate_total_comparisons(Int) -> Int
+pub fn estimate_total_comparisons(Int32) -> Int32
 
-pub fn kmeans_1d(Array[Double], Int) -> Array[Int]
+pub fn kmeans_1d(Array[Double], Int32) -> Array[Int32]
 
-pub fn log_likelihood(Array[Double], Array[Array[Int]], Array[Array[Double]]) -> Double
+pub fn log_likelihood(Array[Double], Array[Array[Int32]], Array[Array[Double]]) -> Double
 
-pub fn mm_fit(Array[Double], Array[Array[Int]], Array[Array[Double]], max_iter? : Int, tolerance? : Double) -> Array[Double]
+pub fn mm_fit(Array[Double], Array[Array[Int32]], Array[Array[Double]], max_iter? : Int32, tolerance? : Double) -> Array[Double]
 
-pub fn newman_fit(Array[Double], Array[Array[Int]], Array[Array[Double]], max_iter? : Int, tolerance? : Double, use_map? : Bool) -> Array[Double]
+pub fn newman_fit(Array[Double], Array[Array[Int32]], Array[Array[Double]], max_iter? : Int32, tolerance? : Double, use_map? : Bool) -> Array[Double]
 
-pub fn pl_fit(Int, Array[RankingEvent], Array[Double], Map[String, Int], max_iter? : Int, tolerance? : Double, use_map? : Bool) -> Array[Double]
+pub fn pl_fit(Int32, Array[RankingEvent], Array[Double], Map[String, Int32], max_iter? : Int32, tolerance? : Double, use_map? : Bool) -> Array[Double]
 
-pub fn pl_fit_indexed(Int, Array[Array[Int]], Array[Double], max_iter? : Int, tolerance? : Double, use_map? : Bool) -> Array[Double]
+pub fn pl_fit_indexed(Int32, Array[Array[Int32]], Array[Double], max_iter? : Int32, tolerance? : Double, use_map? : Bool) -> Array[Double]
 
 // Errors
 
 // Types and methods
 pub struct BradleyTerryRanker {
   items : Array[String]
-  item_to_idx : Map[String, Int]
+  item_to_idx : Map[String, Int32]
   mut strengths : Array[Double]
-  mut comparison_matrix : Array[Array[Int]]
+  mut comparison_matrix : Array[Array[Int32]]
   mut win_matrix : Array[Array[Double]]
-  mut iteration_count : Int
+  mut iteration_count : Int32
   mut completed_comparisons : @hashset.HashSet[(String, String)]
   history : Array[HistoryEntry]
 }
-pub fn BradleyTerryRanker::compute_ordinal_rankings(Self) -> Map[String, Int]
+pub fn BradleyTerryRanker::compute_ordinal_rankings(Self) -> Map[String, Int32]
 pub fn BradleyTerryRanker::compute_ranks(Self) -> Map[String, Double]
 pub fn BradleyTerryRanker::fit(Self) -> Unit
 pub fn BradleyTerryRanker::from_json_string(String) -> Self?
 pub fn BradleyTerryRanker::from_save_state(SaveState) -> Self
 pub fn BradleyTerryRanker::get_most_informative_pair(Self) -> (String, String)?
-pub fn BradleyTerryRanker::get_progress(Self) -> (Int, Int)
+pub fn BradleyTerryRanker::get_progress(Self) -> (Int32, Int32)
 pub fn BradleyTerryRanker::get_strength(Self, String) -> Double?
 pub fn BradleyTerryRanker::get_win_probability(Self, String, String) -> Double?
-pub fn BradleyTerryRanker::n_items(Self) -> Int
+pub fn BradleyTerryRanker::n_items(Self) -> Int32
 pub fn BradleyTerryRanker::new(Array[String]) -> Self
 pub fn BradleyTerryRanker::to_json_string(Self) -> String
 pub fn BradleyTerryRanker::to_save_state(Self) -> SaveState
-pub fn BradleyTerryRanker::total_comparisons(Self) -> Int
+pub fn BradleyTerryRanker::total_comparisons(Self) -> Int32
 pub fn BradleyTerryRanker::undo_last(Self) -> Bool
 pub fn BradleyTerryRanker::update_single_query(Self, String, String, ComparisonResult) -> Unit
 
@@ -59,136 +59,141 @@ pub(all) enum ComparisonResult {
   Tie
 }
 
+#derive(@json.FromJson, @json.ToJson)
 pub struct HistoryEntry {
   item_a : String
   item_b : String
   strengths : Array[Double]
-  comparison_matrix : Array[Array[Int]]
+  comparison_matrix : Array[Array[Int32]]
   win_matrix : Array[Array[Double]]
-  iteration_count : Int
+  iteration_count : Int32
   completed_comparisons : Array[(String, String)]
-} derive(ToJson, @json.FromJson)
-pub fn HistoryEntry::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn HistoryEntry::to_json(Self) -> Json
+}
+pub fn HistoryEntry::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn HistoryEntry::to_json(Self) -> @json.Json
 
 pub struct IndexedHistoryEntry {
   strengths : Array[Double]
   events : Array[IndexedRankingEvent]
-  iteration_count : Int
+  iteration_count : Int32
 }
 
 pub struct IndexedRanker {
-  n : Int
+  n : Int32
   mut strengths : Array[Double]
   mut events : Array[IndexedRankingEvent]
-  mut iteration_count : Int
+  mut iteration_count : Int32
   mut uncertainty_prior : Double
-  mut pair_policy : Int
+  mut pair_policy : Int32
   mut rng_state : UInt64
   mut uncertainty_ready : Bool
-  mut uncertainty_samples : Int
-  mut uncertainty_top_k : Int
-  mut uncertainty_widths : Array[Int]
-  mut uncertainty_order : Array[Int]
-  mut uncertainty_median_width : Int
-  mut uncertainty_p90_width : Int
-  mut rank_ci_low : Array[Int]
-  mut rank_ci_high : Array[Int]
+  mut uncertainty_samples : Int32
+  mut uncertainty_top_k : Int32
+  mut uncertainty_widths : Array[Int32]
+  mut uncertainty_order : Array[Int32]
+  mut uncertainty_median_width : Int32
+  mut uncertainty_p90_width : Int32
+  mut rank_ci_low : Array[Int32]
+  mut rank_ci_high : Array[Int32]
   mut rank_mean : Array[Double]
   mut topk_confidence : Array[Double]
   history : Array[IndexedHistoryEntry]
 }
-pub fn IndexedRanker::add_prior_ranking(Self, Array[Int]) -> Bool
-pub fn IndexedRanker::add_ranking(Self, Array[Int]) -> Bool
-pub fn IndexedRanker::compute_ordinal_ranks(Self) -> Array[Int]
-pub fn IndexedRanker::compute_uncertainty(Self, Int, Int, Int) -> Bool
-pub fn IndexedRanker::get_next_pair(Self, Double, Double) -> (Int, Int)?
-pub fn IndexedRanker::get_progress(Self) -> (Int, Int)
-pub fn IndexedRanker::get_random_pair(Self, Double) -> (Int, Int)?
-pub fn IndexedRanker::get_rank_ci_high(Self, Int) -> Int
-pub fn IndexedRanker::get_rank_ci_low(Self, Int) -> Int
-pub fn IndexedRanker::get_rank_for(Self, Int) -> Int?
-pub fn IndexedRanker::get_rank_mean(Self, Int) -> Double
-pub fn IndexedRanker::get_tiers(Self, Int) -> Array[Int]
-pub fn IndexedRanker::get_topk_confidence(Self, Int) -> Double
-pub fn IndexedRanker::get_topk_stable_count(Self, Double) -> Int
-pub fn IndexedRanker::get_uncertainty_median_width(Self) -> Int
-pub fn IndexedRanker::get_uncertainty_order_index(Self, Int) -> Int
-pub fn IndexedRanker::get_uncertainty_p90_width(Self) -> Int
+pub fn IndexedRanker::add_prior_ranking(Self, Array[Int32]) -> Bool
+pub fn IndexedRanker::add_ranking(Self, Array[Int32]) -> Bool
+pub fn IndexedRanker::compute_ordinal_ranks(Self) -> Array[Int32]
+pub fn IndexedRanker::compute_uncertainty(Self, Int32, Int32, Int32) -> Bool
+pub fn IndexedRanker::get_next_pair(Self, Double, Double) -> (Int32, Int32)?
+pub fn IndexedRanker::get_progress(Self) -> (Int32, Int32)
+pub fn IndexedRanker::get_random_pair(Self, Double) -> (Int32, Int32)?
+pub fn IndexedRanker::get_rank_ci_high(Self, Int32) -> Int32
+pub fn IndexedRanker::get_rank_ci_low(Self, Int32) -> Int32
+pub fn IndexedRanker::get_rank_for(Self, Int32) -> Int32?
+pub fn IndexedRanker::get_rank_mean(Self, Int32) -> Double
+pub fn IndexedRanker::get_tiers(Self, Int32) -> Array[Int32]
+pub fn IndexedRanker::get_topk_confidence(Self, Int32) -> Double
+pub fn IndexedRanker::get_topk_stable_count(Self, Double) -> Int32
+pub fn IndexedRanker::get_uncertainty_median_width(Self) -> Int32
+pub fn IndexedRanker::get_uncertainty_order_index(Self, Int32) -> Int32
+pub fn IndexedRanker::get_uncertainty_p90_width(Self) -> Int32
 pub fn IndexedRanker::get_uncertainty_ready(Self) -> Bool
-pub fn IndexedRanker::get_uncertainty_samples(Self) -> Int
-pub fn IndexedRanker::get_uncertainty_top_k(Self) -> Int
-pub fn IndexedRanker::get_uncertainty_width_for(Self, Int) -> Int
-pub fn IndexedRanker::get_uncertainty_width_target(Self) -> Int
-pub fn IndexedRanker::n_items(Self) -> Int
-pub fn IndexedRanker::new(Int) -> Self
-pub fn IndexedRanker::set_pair_policy(Self, Int) -> Unit
-pub fn IndexedRanker::set_sampling_seed(Self, Int) -> Unit
+pub fn IndexedRanker::get_uncertainty_samples(Self) -> Int32
+pub fn IndexedRanker::get_uncertainty_top_k(Self) -> Int32
+pub fn IndexedRanker::get_uncertainty_width_for(Self, Int32) -> Int32
+pub fn IndexedRanker::get_uncertainty_width_target(Self) -> Int32
+pub fn IndexedRanker::n_items(Self) -> Int32
+pub fn IndexedRanker::new(Int32) -> Self
+pub fn IndexedRanker::set_pair_policy(Self, Int32) -> Unit
+pub fn IndexedRanker::set_sampling_seed(Self, Int32) -> Unit
 pub fn IndexedRanker::set_uncertainty_prior(Self, Double) -> Unit
-pub fn IndexedRanker::total_comparisons(Self) -> Int
+pub fn IndexedRanker::total_comparisons(Self) -> Int32
 pub fn IndexedRanker::undo_last(Self) -> Bool
-pub fn IndexedRanker::update_single_query(Self, Int, Int, ComparisonResult) -> Bool
+pub fn IndexedRanker::update_single_query(Self, Int32, Int32, ComparisonResult) -> Bool
 
 pub struct IndexedRankingEvent {
-  items : Array[Int]
+  items : Array[Int32]
 }
 
 pub(all) struct PlHistoryEntry {
   strengths : Array[Double]
   events : Array[RankingEvent]
-  iteration_count : Int
+  iteration_count : Int32
 }
 
 pub struct PlackettLuceRanker {
   items : Array[String]
-  item_to_idx : Map[String, Int]
+  item_to_idx : Map[String, Int32]
   mut strengths : Array[Double]
   mut events : Array[RankingEvent]
-  mut iteration_count : Int
+  mut iteration_count : Int32
   history : Array[PlHistoryEntry]
 }
 pub fn PlackettLuceRanker::add_ranking(Self, Array[String]) -> Bool
-pub fn PlackettLuceRanker::compute_ordinal_rankings(Self) -> Map[String, Int]
+pub fn PlackettLuceRanker::compute_ordinal_rankings(Self) -> Map[String, Int32]
 pub fn PlackettLuceRanker::compute_ranks(Self) -> Map[String, Double]
 pub fn PlackettLuceRanker::fit(Self) -> Unit
 pub fn PlackettLuceRanker::new(Array[String]) -> Self
 pub fn PlackettLuceRanker::to_json_string(Self) -> String
-pub fn PlackettLuceRanker::total_comparisons(Self) -> Int
+pub fn PlackettLuceRanker::total_comparisons(Self) -> Int32
 pub fn PlackettLuceRanker::undo_last(Self) -> Bool
 pub fn PlackettLuceRanker::update_single_query(Self, String, String, ComparisonResult) -> Unit
 
+#derive(@json.FromJson, @json.ToJson)
 pub(all) struct PlackettLuceState {
   items : Array[String]
   strengths : Array[Double]
   events : Array[RankingEvent]
-  iteration_count : Int
-} derive(ToJson, @json.FromJson)
-pub fn PlackettLuceState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn PlackettLuceState::to_json(Self) -> Json
+  iteration_count : Int32
+}
+pub fn PlackettLuceState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn PlackettLuceState::to_json(Self) -> @json.Json
 
+#derive(@json.FromJson, @json.ToJson)
 pub struct RankerState {
   items : Array[String]
   strengths : Array[Double]
-  comparison_matrix : Array[Array[Int]]
+  comparison_matrix : Array[Array[Int32]]
   win_matrix : Array[Array[Double]]
-  iteration_count : Int
+  iteration_count : Int32
   completed_comparisons : Array[(String, String)]
-} derive(ToJson, @json.FromJson)
-pub fn RankerState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn RankerState::to_json(Self) -> Json
+}
+pub fn RankerState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn RankerState::to_json(Self) -> @json.Json
 
+#derive(@json.FromJson, @json.ToJson)
 pub struct RankingEvent {
   items : Array[String]
-} derive(ToJson, @json.FromJson)
-pub fn RankingEvent::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn RankingEvent::to_json(Self) -> Json
+}
+pub fn RankingEvent::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn RankingEvent::to_json(Self) -> @json.Json
 
+#derive(@json.FromJson, @json.ToJson)
 pub struct SaveState {
   state : RankerState
   history : Array[HistoryEntry]
-} derive(ToJson, @json.FromJson)
-pub fn SaveState::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn SaveState::to_json(Self) -> Json
+}
+pub fn SaveState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn SaveState::to_json(Self) -> @json.Json
 
 // Type aliases
 

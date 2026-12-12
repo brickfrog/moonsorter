@@ -1,14 +1,14 @@
 ///|
 /// Global indexed ranker instance (WASM is single-threaded, this is fine).
-let ranker : Ref[@ranker.IndexedRanker?] = { val: None }
+let ranker : Ref[@ranker.IndexedRanker?] = { val: None, }
 
 ///|
-let pending_ranking : Array[Int] = []
+let pending_ranking : Array[Int32] = []
 
 ///|
 /// Create a new ranker with item count.
 /// Returns true on success.
-pub fn create_ranker(count : Int) -> Bool {
+pub fn create_ranker(count : Int32) -> Bool {
   if count < 2 {
     return false
   }
@@ -19,7 +19,7 @@ pub fn create_ranker(count : Int) -> Bool {
 ///|
 /// Add a comparison: result 1 = A wins, 2 = tie, 3 = B wins.
 /// Returns true on success.
-pub fn add_comparison(index_a : Int, index_b : Int, result : Int) -> Bool {
+pub fn add_comparison(index_a : Int32, index_b : Int32, result : Int32) -> Bool {
   match ranker.val {
     Some(r) => {
       let res = match result {
@@ -39,7 +39,7 @@ pub fn clear_ranking() -> Unit {
 }
 
 ///|
-pub fn add_to_ranking(idx : Int) -> Unit {
+pub fn add_to_ranking(idx : Int32) -> Unit {
   pending_ranking.push(idx)
 }
 
@@ -81,7 +81,7 @@ pub fn commit_prior_ranking() -> Bool {
 /// Get the next pair encoded as a single integer.
 /// Uses epsilon-greedy exploration when epsilon > 0.
 /// Returns -1 when there is no pair.
-pub fn get_next_pair_encoded(epsilon : Double, random : Double) -> Int {
+pub fn get_next_pair_encoded(epsilon : Double, random : Double) -> Int32 {
   match ranker.val {
     Some(r) => {
       let pair = r.get_next_pair(epsilon, random)
@@ -108,7 +108,7 @@ pub fn set_uncertainty_prior(prior : Double) -> Bool {
 
 ///|
 /// Set the pair selection policy (0=A-optimal, 1=Thompson top, 2=Thompson neighbor).
-pub fn set_pair_policy(policy : Int) -> Bool {
+pub fn set_pair_policy(policy : Int32) -> Bool {
   match ranker.val {
     Some(r) => {
       r.set_pair_policy(policy)
@@ -120,7 +120,7 @@ pub fn set_pair_policy(policy : Int) -> Bool {
 
 ///|
 /// Set sampling seed for uncertainty computations.
-pub fn set_sampling_seed(seed : Int) -> Bool {
+pub fn set_sampling_seed(seed : Int32) -> Bool {
   match ranker.val {
     Some(r) => {
       r.set_sampling_seed(seed)
@@ -132,7 +132,11 @@ pub fn set_sampling_seed(seed : Int) -> Bool {
 
 ///|
 /// Run uncertainty estimation via bootstrap.
-pub fn compute_uncertainty(samples : Int, max_iter : Int, top_k : Int) -> Bool {
+pub fn compute_uncertainty(
+  samples : Int32,
+  max_iter : Int32,
+  top_k : Int32,
+) -> Bool {
   match ranker.val {
     Some(r) => r.compute_uncertainty(samples, max_iter, top_k)
     None => false
@@ -148,7 +152,7 @@ pub fn get_uncertainty_ready() -> Bool {
 }
 
 ///|
-pub fn get_uncertainty_samples() -> Int {
+pub fn get_uncertainty_samples() -> Int32 {
   match ranker.val {
     Some(r) => r.get_uncertainty_samples()
     None => 0
@@ -156,7 +160,7 @@ pub fn get_uncertainty_samples() -> Int {
 }
 
 ///|
-pub fn get_uncertainty_top_k() -> Int {
+pub fn get_uncertainty_top_k() -> Int32 {
   match ranker.val {
     Some(r) => r.get_uncertainty_top_k()
     None => 0
@@ -164,7 +168,7 @@ pub fn get_uncertainty_top_k() -> Int {
 }
 
 ///|
-pub fn get_uncertainty_width_for(index : Int) -> Int {
+pub fn get_uncertainty_width_for(index : Int32) -> Int32 {
   match ranker.val {
     Some(r) => r.get_uncertainty_width_for(index)
     None => -1
@@ -172,7 +176,7 @@ pub fn get_uncertainty_width_for(index : Int) -> Int {
 }
 
 ///|
-pub fn get_uncertainty_median_width() -> Int {
+pub fn get_uncertainty_median_width() -> Int32 {
   match ranker.val {
     Some(r) => r.get_uncertainty_median_width()
     None => -1
@@ -180,7 +184,7 @@ pub fn get_uncertainty_median_width() -> Int {
 }
 
 ///|
-pub fn get_uncertainty_p90_width() -> Int {
+pub fn get_uncertainty_p90_width() -> Int32 {
   match ranker.val {
     Some(r) => r.get_uncertainty_p90_width()
     None => -1
@@ -188,7 +192,7 @@ pub fn get_uncertainty_p90_width() -> Int {
 }
 
 ///|
-pub fn get_uncertainty_width_target() -> Int {
+pub fn get_uncertainty_width_target() -> Int32 {
   match ranker.val {
     Some(r) => r.get_uncertainty_width_target()
     None => -1
@@ -196,7 +200,7 @@ pub fn get_uncertainty_width_target() -> Int {
 }
 
 ///|
-pub fn get_uncertainty_order_index(position : Int) -> Int {
+pub fn get_uncertainty_order_index(position : Int32) -> Int32 {
   match ranker.val {
     Some(r) => r.get_uncertainty_order_index(position)
     None => -1
@@ -204,7 +208,7 @@ pub fn get_uncertainty_order_index(position : Int) -> Int {
 }
 
 ///|
-pub fn get_topk_stable_count(threshold : Double) -> Int {
+pub fn get_topk_stable_count(threshold : Double) -> Int32 {
   match ranker.val {
     Some(r) => r.get_topk_stable_count(threshold)
     None => 0
@@ -212,7 +216,7 @@ pub fn get_topk_stable_count(threshold : Double) -> Int {
 }
 
 ///|
-pub fn get_rank_ci_low(index : Int) -> Int {
+pub fn get_rank_ci_low(index : Int32) -> Int32 {
   match ranker.val {
     Some(r) => r.get_rank_ci_low(index)
     None => -1
@@ -220,7 +224,7 @@ pub fn get_rank_ci_low(index : Int) -> Int {
 }
 
 ///|
-pub fn get_rank_ci_high(index : Int) -> Int {
+pub fn get_rank_ci_high(index : Int32) -> Int32 {
   match ranker.val {
     Some(r) => r.get_rank_ci_high(index)
     None => -1
@@ -228,7 +232,7 @@ pub fn get_rank_ci_high(index : Int) -> Int {
 }
 
 ///|
-pub fn get_rank_mean(index : Int) -> Double {
+pub fn get_rank_mean(index : Int32) -> Double {
   match ranker.val {
     Some(r) => r.get_rank_mean(index)
     None => -1.0
@@ -236,7 +240,7 @@ pub fn get_rank_mean(index : Int) -> Double {
 }
 
 ///|
-pub fn get_topk_confidence(index : Int) -> Double {
+pub fn get_topk_confidence(index : Int32) -> Double {
   match ranker.val {
     Some(r) => r.get_topk_confidence(index)
     None => -1.0
@@ -245,7 +249,7 @@ pub fn get_topk_confidence(index : Int) -> Double {
 
 ///|
 /// Get completed comparisons.
-pub fn get_progress_completed() -> Int {
+pub fn get_progress_completed() -> Int32 {
   match ranker.val {
     Some(r) => r.total_comparisons()
     None => 0
@@ -254,7 +258,7 @@ pub fn get_progress_completed() -> Int {
 
 ///|
 /// Get estimated total comparisons.
-pub fn get_progress_estimated() -> Int {
+pub fn get_progress_estimated() -> Int32 {
   match ranker.val {
     Some(r) => r.get_progress().1
     None => 0
@@ -263,7 +267,7 @@ pub fn get_progress_estimated() -> Int {
 
 ///|
 /// Get rank for a given index. Returns -1 if invalid.
-pub fn get_rank_for(index : Int) -> Int {
+pub fn get_rank_for(index : Int32) -> Int32 {
   match ranker.val {
     Some(r) =>
       match r.get_rank_for(index) {
@@ -275,11 +279,11 @@ pub fn get_rank_for(index : Int) -> Int {
 }
 
 ///|
-let current_tiers : Ref[Array[Int]] = { val: [] }
+let current_tiers : Ref[Array[Int32]] = { val: [], }
 
 ///|
 /// Compute tier assignments for all items. Returns number of items.
-pub fn compute_tiers(k : Int) -> Int {
+pub fn compute_tiers(k : Int32) -> Int32 {
   match ranker.val {
     Some(r) => {
       current_tiers.val = r.get_tiers(k)
@@ -294,7 +298,7 @@ pub fn compute_tiers(k : Int) -> Int {
 
 ///|
 /// Get the tier index for a specific item (after compute_tiers).
-pub fn get_tier_for(index : Int) -> Int {
+pub fn get_tier_for(index : Int32) -> Int32 {
   if index >= 0 && index < current_tiers.val.length() {
     current_tiers.val[index]
   } else {

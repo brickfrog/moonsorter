@@ -2,7 +2,7 @@
 /// Simple 1D K-Means clustering for grouping scores into tiers.
 /// Returns an array where each index corresponds to the cluster ID (0 to k-1).
 /// Cluster 0 is the highest (S tier), Cluster k-1 is the lowest.
-pub fn kmeans_1d(data : Array[Double], k : Int) -> Array[Int] {
+pub fn kmeans_1d(data : Array[Double], k : Int32) -> Array[Int32] {
   let n = data.length()
   if n == 0 {
     return []

@@ -1,7 +1,7 @@
 ///|
 /// A single ranking event using indices.
 pub struct IndexedRankingEvent {
-  items : Array[Int]
+  items : Array[Int32]
 }
 
 ///|
@@ -9,28 +9,28 @@ pub struct IndexedRankingEvent {
 pub struct IndexedHistoryEntry {
   strengths : Array[Double]
   events : Array[IndexedRankingEvent]
-  iteration_count : Int
+  iteration_count : Int32
 }
 
 ///|
 /// Indexed Plackett-Luce ranker for WASM numeric interop.
 pub struct IndexedRanker {
-  n : Int
+  n : Int32
   mut strengths : Array[Double]
   mut events : Array[IndexedRankingEvent]
-  mut iteration_count : Int
+  mut iteration_count : Int32
   mut uncertainty_prior : Double
-  mut pair_policy : Int
+  mut pair_policy : Int32
   mut rng_state : UInt64
   mut uncertainty_ready : Bool
-  mut uncertainty_samples : Int
-  mut uncertainty_top_k : Int
-  mut uncertainty_widths : Array[Int]
-  mut uncertainty_order : Array[Int]
-  mut uncertainty_median_width : Int
-  mut uncertainty_p90_width : Int
-  mut rank_ci_low : Array[Int]
-  mut rank_ci_high : Array[Int]
+  mut uncertainty_samples : Int32
+  mut uncertainty_top_k : Int32
+  mut uncertainty_widths : Array[Int32]
+  mut uncertainty_order : Array[Int32]
+  mut uncertainty_median_width : Int32
+  mut uncertainty_p90_width : Int32
+  mut rank_ci_low : Array[Int32]
+  mut rank_ci_high : Array[Int32]
   mut rank_mean : Array[Double]
   mut topk_confidence : Array[Double]
   history : Array[IndexedHistoryEntry]
@@ -38,7 +38,7 @@ pub struct IndexedRanker {
 
 ///|
 /// Create a new indexed ranker for n items.
-pub fn IndexedRanker::new(count : Int) -> IndexedRanker {
+pub fn IndexedRanker::new(count : Int32) -> IndexedRanker {
   let n = if count < 0 { 0 } else { count }
   {
     n,
@@ -64,12 +64,12 @@ pub fn IndexedRanker::new(count : Int) -> IndexedRanker {
 }
 
 ///|
-pub fn IndexedRanker::n_items(self : IndexedRanker) -> Int {
+pub fn IndexedRanker::n_items(self : IndexedRanker) -> Int32 {
   self.n
 }
 
 ///|
-pub fn IndexedRanker::total_comparisons(self : IndexedRanker) -> Int {
+pub fn IndexedRanker::total_comparisons(self : IndexedRanker) -> Int32 {
   self.iteration_count
 }
 
@@ -85,7 +85,7 @@ pub fn IndexedRanker::set_uncertainty_prior(
 ///|
 pub fn IndexedRanker::set_pair_policy(
   self : IndexedRanker,
-  policy : Int,
+  policy : Int32,
 ) -> Unit {
   let mut next = policy
   if next < 0 {
@@ -100,7 +100,7 @@ pub fn IndexedRanker::set_pair_policy(
 ///|
 pub fn IndexedRanker::set_sampling_seed(
   self : IndexedRanker,
-  seed : Int,
+  seed : Int32,
 ) -> Unit {
   let value = if seed < 0 { -seed } else { seed }
   self.rng_state = value.to_uint64()
@@ -134,8 +134,8 @@ fn IndexedRanker::next_random_normal(self : IndexedRanker) -> Double {
 }
 
 ///|
-fn IndexedRanker::compute_counts(self : IndexedRanker) -> Array[Int] {
-  let counts : Array[Int] = Array::make(self.n, 0)
+fn IndexedRanker::compute_counts(self : IndexedRanker) -> Array[Int32] {
+  let counts : Array[Int32] = Array::make(self.n, 0)
   for event in self.events {
     for idx in event.items {
       counts[idx] = counts[idx] + 1
@@ -147,7 +147,7 @@ fn IndexedRanker::compute_counts(self : IndexedRanker) -> Array[Int] {
 ///|
 fn IndexedRanker::variance_proxy(
   self : IndexedRanker,
-  counts : Array[Int],
+  counts : Array[Int32],
 ) -> Array[Double] {
   let prior = self.uncertainty_prior
   let vars : Array[Double] = Array::make(self.n, 0.0)
@@ -169,7 +169,7 @@ fn IndexedRanker::variance_proxy(
 ///     bootstrap replicates come from the same estimator. Mixing them lets a
 ///     displayed rank fall outside its own confidence interval.
 fn IndexedRanker::fit(self : IndexedRanker) -> Unit {
-  let events : Array[Array[Int]] = []
+  let events : Array[Array[Int32]] = []
   for event in self.events {
     if event.items.length() >= 2 {
       events.push(event.items)
@@ -197,7 +197,7 @@ fn IndexedRanker::push_history(self : IndexedRanker) -> Unit {
 /// Reject a ranking that names an out-of-range or repeated item.
 fn IndexedRanker::valid_ranking(
   self : IndexedRanker,
-  ranking : Array[Int],
+  ranking : Array[Int32],
 ) -> Bool {
   let len = ranking.length()
   if len < 2 {
@@ -223,7 +223,7 @@ fn IndexedRanker::valid_ranking(
 /// Counts as one comparison and one undo step.
 pub fn IndexedRanker::add_ranking(
   self : IndexedRanker,
-  ranking : Array[Int],
+  ranking : Array[Int32],
 ) -> Bool {
   if !self.valid_ranking(ranking) {
     return false
@@ -244,7 +244,7 @@ pub fn IndexedRanker::add_ranking(
 /// is likewise nothing to undo back to, so no history is pushed.
 pub fn IndexedRanker::add_prior_ranking(
   self : IndexedRanker,
-  ranking : Array[Int],
+  ranking : Array[Int32],
 ) -> Bool {
   if !self.valid_ranking(ranking) {
     return false
@@ -258,10 +258,10 @@ pub fn IndexedRanker::add_prior_ranking(
 /// the two cannot drift in how they touch the model.
 fn IndexedRanker::record_ranking(
   self : IndexedRanker,
-  ranking : Array[Int],
+  ranking : Array[Int32],
 ) -> Unit {
   // Copy: the caller keeps ownership of `ranking` and may reuse the buffer.
-  self.events.push({ items: ranking.copy() })
+  self.events.push({ items: ranking.copy(), })
   self.uncertainty_ready = false
   self.fit()
 }
@@ -273,8 +273,8 @@ fn IndexedRanker::record_ranking(
 /// comparison and a single undo step.
 pub fn IndexedRanker::update_single_query(
   self : IndexedRanker,
-  index_a : Int,
-  index_b : Int,
+  index_a : Int32,
+  index_b : Int32,
   result : ComparisonResult,
 ) -> Bool {
   if index_a < 0 ||
@@ -286,11 +286,11 @@ pub fn IndexedRanker::update_single_query(
   }
   self.push_history()
   match result {
-    AWins => self.events.push({ items: [index_a, index_b] })
-    BWins => self.events.push({ items: [index_b, index_a] })
+    AWins => self.events.push({ items: [index_a, index_b], })
+    BWins => self.events.push({ items: [index_b, index_a], })
     Tie => {
-      self.events.push({ items: [index_a, index_b] })
-      self.events.push({ items: [index_b, index_a] })
+      self.events.push({ items: [index_a, index_b], })
+      self.events.push({ items: [index_b, index_a], })
     }
   }
   self.iteration_count = self.iteration_count + 1
@@ -318,12 +318,12 @@ pub fn IndexedRanker::undo_last(self : IndexedRanker) -> Bool {
 ///
 /// Equal strengths break by item index so the displayed order is stable
 /// across refits instead of following an unspecified sort order.
-fn compute_ranks_from_strengths(strengths : Array[Double]) -> Array[Int] {
+fn compute_ranks_from_strengths(strengths : Array[Double]) -> Array[Int32] {
   let n = strengths.length()
   if n == 0 {
     return []
   }
-  let indexed : Array[(Int, Double)] = Array::make(n, (0, 0.0))
+  let indexed : Array[(Int32, Double)] = Array::make(n, (0, 0.0))
   for i = 0; i < n; i = i + 1 {
     indexed[i] = (i, strengths[i])
   }
@@ -335,7 +335,7 @@ fn compute_ranks_from_strengths(strengths : Array[Double]) -> Array[Int] {
       a.0.compare(b.0)
     }
   })
-  let ranks : Array[Int] = Array::make(n, 0)
+  let ranks : Array[Int32] = Array::make(n, 0)
   for rank = 0; rank < n; rank = rank + 1 {
     ranks[indexed[rank].0] = rank + 1
   }
@@ -343,12 +343,17 @@ fn compute_ranks_from_strengths(strengths : Array[Double]) -> Array[Int] {
 }
 
 ///|
-pub fn IndexedRanker::compute_ordinal_ranks(self : IndexedRanker) -> Array[Int] {
+pub fn IndexedRanker::compute_ordinal_ranks(
+  self : IndexedRanker,
+) -> Array[Int32] {
   compute_ranks_from_strengths(self.strengths)
 }
 
 ///|
-pub fn IndexedRanker::get_rank_for(self : IndexedRanker, index : Int) -> Int? {
+pub fn IndexedRanker::get_rank_for(
+  self : IndexedRanker,
+  index : Int32,
+) -> Int32? {
   if index < 0 || index >= self.n {
     return None
   }
@@ -360,28 +365,28 @@ pub fn IndexedRanker::get_rank_for(self : IndexedRanker, index : Int) -> Int? {
 /// Bootstrapped uncertainty for Plackett-Luce.
 pub fn IndexedRanker::compute_uncertainty(
   self : IndexedRanker,
-  samples : Int,
-  max_iter : Int,
-  top_k : Int,
+  samples : Int32,
+  max_iter : Int32,
+  top_k : Int32,
 ) -> Bool {
   if self.n < 2 || samples <= 0 {
     return false
   }
   let k = if top_k < 1 { 1 } else if top_k > self.n { self.n } else { top_k }
-  let rank_hist : Array[Array[Int]] = Array::make(self.n, [])
+  let rank_hist : Array[Array[Int32]] = Array::make(self.n, [])
   for i = 0; i < self.n; i = i + 1 {
     rank_hist[i] = Array::make(self.n, 0)
   }
   let rank_sum : Array[Double] = Array::make(self.n, 0.0)
-  let topk_counts : Array[Int] = Array::make(self.n, 0)
+  let topk_counts : Array[Int32] = Array::make(self.n, 0)
   let gamma : Array[Double] = Array::make(self.n, 0.0)
   for i = 0; i < self.n; i = i + 1 {
     gamma[i] = @math.exp(self.strengths[i])
   }
   // Scratch buffers reused across every sample: `source_events` aliases the
   // recorded orderings, `sample_events` receives each resampled ordering.
-  let source_events : Array[Array[Int]] = []
-  let sample_events : Array[Array[Int]] = []
+  let source_events : Array[Array[Int32]] = []
+  let sample_events : Array[Array[Int32]] = []
   for event in self.events {
     if event.items.length() >= 2 {
       source_events.push(event.items)
@@ -391,7 +396,7 @@ pub fn IndexedRanker::compute_uncertainty(
   if source_events.length() == 0 {
     return false
   }
-  let remaining : Array[Int] = []
+  let remaining : Array[Int32] = []
   for sample = 0; sample < samples; sample = sample + 1 {
     // Resample each observed event from the fitted model (parametric
     // bootstrap): repeatedly draw a winner from the remaining items with
@@ -477,8 +482,8 @@ pub fn IndexedRanker::compute_uncertainty(
     self.rank_mean[i] = rank_sum[i] / samples.to_double()
     self.topk_confidence[i] = topk_counts[i].to_double() / samples.to_double()
   }
-  let widths : Array[Int] = Array::make(self.n, 0)
-  let order : Array[Int] = Array::make(self.n, 0)
+  let widths : Array[Int32] = Array::make(self.n, 0)
+  let order : Array[Int32] = Array::make(self.n, 0)
   for i = 0; i < self.n; i = i + 1 {
     widths[i] = self.rank_ci_high[i] - self.rank_ci_low[i]
     order[i] = i
@@ -512,20 +517,20 @@ pub fn IndexedRanker::get_uncertainty_ready(self : IndexedRanker) -> Bool {
 }
 
 ///|
-pub fn IndexedRanker::get_uncertainty_samples(self : IndexedRanker) -> Int {
+pub fn IndexedRanker::get_uncertainty_samples(self : IndexedRanker) -> Int32 {
   self.uncertainty_samples
 }
 
 ///|
-pub fn IndexedRanker::get_uncertainty_top_k(self : IndexedRanker) -> Int {
+pub fn IndexedRanker::get_uncertainty_top_k(self : IndexedRanker) -> Int32 {
   self.uncertainty_top_k
 }
 
 ///|
 pub fn IndexedRanker::get_uncertainty_width_for(
   self : IndexedRanker,
-  index : Int,
-) -> Int {
+  index : Int32,
+) -> Int32 {
   if !self.uncertainty_ready || index < 0 || index >= self.n {
     -1
   } else {
@@ -534,7 +539,9 @@ pub fn IndexedRanker::get_uncertainty_width_for(
 }
 
 ///|
-pub fn IndexedRanker::get_uncertainty_median_width(self : IndexedRanker) -> Int {
+pub fn IndexedRanker::get_uncertainty_median_width(
+  self : IndexedRanker,
+) -> Int32 {
   if !self.uncertainty_ready {
     -1
   } else {
@@ -543,7 +550,7 @@ pub fn IndexedRanker::get_uncertainty_median_width(self : IndexedRanker) -> Int 
 }
 
 ///|
-pub fn IndexedRanker::get_uncertainty_p90_width(self : IndexedRanker) -> Int {
+pub fn IndexedRanker::get_uncertainty_p90_width(self : IndexedRanker) -> Int32 {
   if !self.uncertainty_ready {
     -1
   } else {
@@ -552,7 +559,9 @@ pub fn IndexedRanker::get_uncertainty_p90_width(self : IndexedRanker) -> Int {
 }
 
 ///|
-pub fn IndexedRanker::get_uncertainty_width_target(self : IndexedRanker) -> Int {
+pub fn IndexedRanker::get_uncertainty_width_target(
+  self : IndexedRanker,
+) -> Int32 {
   if !self.uncertainty_ready {
     -1
   } else {
@@ -568,8 +577,8 @@ pub fn IndexedRanker::get_uncertainty_width_target(self : IndexedRanker) -> Int 
 ///|
 pub fn IndexedRanker::get_uncertainty_order_index(
   self : IndexedRanker,
-  position : Int,
-) -> Int {
+  position : Int32,
+) -> Int32 {
   if !self.uncertainty_ready || position < 0 || position >= self.n {
     -1
   } else {
@@ -581,7 +590,7 @@ pub fn IndexedRanker::get_uncertainty_order_index(
 pub fn IndexedRanker::get_topk_stable_count(
   self : IndexedRanker,
   threshold : Double,
-) -> Int {
+) -> Int32 {
   if !self.uncertainty_ready || self.n == 0 {
     return 0
   }
@@ -603,7 +612,10 @@ pub fn IndexedRanker::get_topk_stable_count(
 }
 
 ///|
-pub fn IndexedRanker::get_rank_ci_low(self : IndexedRanker, index : Int) -> Int {
+pub fn IndexedRanker::get_rank_ci_low(
+  self : IndexedRanker,
+  index : Int32,
+) -> Int32 {
   if !self.uncertainty_ready || index < 0 || index >= self.n {
     -1
   } else {
@@ -614,8 +626,8 @@ pub fn IndexedRanker::get_rank_ci_low(self : IndexedRanker, index : Int) -> Int 
 ///|
 pub fn IndexedRanker::get_rank_ci_high(
   self : IndexedRanker,
-  index : Int,
-) -> Int {
+  index : Int32,
+) -> Int32 {
   if !self.uncertainty_ready || index < 0 || index >= self.n {
     -1
   } else {
@@ -626,7 +638,7 @@ pub fn IndexedRanker::get_rank_ci_high(
 ///|
 pub fn IndexedRanker::get_rank_mean(
   self : IndexedRanker,
-  index : Int,
+  index : Int32,
 ) -> Double {
   if !self.uncertainty_ready || index < 0 || index >= self.n {
     -1.0
@@ -638,7 +650,7 @@ pub fn IndexedRanker::get_rank_mean(
 ///|
 pub fn IndexedRanker::get_topk_confidence(
   self : IndexedRanker,
-  index : Int,
+  index : Int32,
 ) -> Double {
   if !self.uncertainty_ready || index < 0 || index >= self.n {
     -1.0
@@ -648,7 +660,7 @@ pub fn IndexedRanker::get_topk_confidence(
 }
 
 ///|
-pub fn IndexedRanker::get_progress(self : IndexedRanker) -> (Int, Int) {
+pub fn IndexedRanker::get_progress(self : IndexedRanker) -> (Int32, Int32) {
   let completed = self.iteration_count
   let mut estimated = estimate_total_comparisons(self.n)
   if completed > estimated {
@@ -661,7 +673,7 @@ pub fn IndexedRanker::get_progress(self : IndexedRanker) -> (Int, Int) {
 pub fn IndexedRanker::get_random_pair(
   self : IndexedRanker,
   random : Double,
-) -> (Int, Int)? {
+) -> (Int32, Int32)? {
   if self.n < 2 {
     return None
   }
@@ -689,7 +701,7 @@ pub fn IndexedRanker::get_random_pair(
 }
 
 ///|
-fn IndexedRanker::get_a_optimal_pair(self : IndexedRanker) -> (Int, Int)? {
+fn IndexedRanker::get_a_optimal_pair(self : IndexedRanker) -> (Int32, Int32)? {
   if self.n < 2 {
     return None
   }
@@ -728,7 +740,9 @@ fn IndexedRanker::sample_strengths(self : IndexedRanker) -> Array[Double] {
 }
 
 ///|
-fn IndexedRanker::get_thompson_top_pair(self : IndexedRanker) -> (Int, Int)? {
+fn IndexedRanker::get_thompson_top_pair(
+  self : IndexedRanker,
+) -> (Int32, Int32)? {
   if self.n < 2 {
     return None
   }
@@ -754,12 +768,12 @@ fn IndexedRanker::get_thompson_top_pair(self : IndexedRanker) -> (Int, Int)? {
 ///|
 fn IndexedRanker::get_thompson_neighbor_pair(
   self : IndexedRanker,
-) -> (Int, Int)? {
+) -> (Int32, Int32)? {
   if self.n < 2 {
     return None
   }
   let samples = self.sample_strengths()
-  let indexed : Array[(Int, Double)] = Array::make(self.n, (0, 0.0))
+  let indexed : Array[(Int32, Double)] = Array::make(self.n, (0, 0.0))
   for i = 0; i < self.n; i = i + 1 {
     indexed[i] = (i, samples[i])
   }
@@ -783,7 +797,7 @@ pub fn IndexedRanker::get_next_pair(
   self : IndexedRanker,
   epsilon : Double,
   random : Double,
-) -> (Int, Int)? {
+) -> (Int32, Int32)? {
   if self.n < 2 {
     return None
   }
@@ -800,7 +814,10 @@ pub fn IndexedRanker::get_next_pair(
 }
 
 ///|
-pub fn IndexedRanker::get_tiers(self : IndexedRanker, k : Int) -> Array[Int] {
+pub fn IndexedRanker::get_tiers(
+  self : IndexedRanker,
+  k : Int32,
+) -> Array[Int32] {
   if self.n == 0 {
     return []
   }
