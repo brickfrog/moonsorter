@@ -86,8 +86,8 @@ src/
   indexed_ranker.mbt  # Index-keyed ranker with bootstrap uncertainty
   clustering.mbt      # K-means tier clustering
 web/
-  web.mbt             # Flat numeric FFI surface exported to WebAssembly
-  moon.pkg            # Export list; mirrors WasmExports in site/src/lib/wasm.ts
+  web.mbt             # Exported functions; mirrors WasmExports in site/src/lib/wasm.ts
+  moon.pkg            # Builds web.mbt as a WebAssembly library
 site/
   src/                # Astro site source
   public/
@@ -96,10 +96,9 @@ site/
 
 The browser can pass only numbers across the WebAssembly boundary. Therefore
 `web/` holds one global ranker and exposes index-based functions over it. To
-add an export, you must edit three files:
+add an export, you must edit two files:
 
-- `web/web.mbt`
-- the export list in `web/moon.pkg`
+- `web/web.mbt`, marking the function with `#export_name("...")`
 - `WasmExports` in `site/src/lib/wasm.ts`
 
 ## Features

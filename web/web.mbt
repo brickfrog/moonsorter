@@ -1,3 +1,6 @@
+// The browser app (site/src/lib/wasm.ts) binds each `#export_name` below.
+// Keep them in sync with `WasmExports` there.
+
 ///|
 /// Global indexed ranker instance (WASM is single-threaded, this is fine).
 let ranker : Ref[@ranker.IndexedRanker?] = { val: None, }
@@ -8,6 +11,7 @@ let pending_ranking : Array[Int32] = []
 ///|
 /// Create a new ranker with item count.
 /// Returns true on success.
+#export_name("create_ranker")
 pub fn create_ranker(count : Int32) -> Bool {
   if count < 2 {
     return false
@@ -19,6 +23,7 @@ pub fn create_ranker(count : Int32) -> Bool {
 ///|
 /// Add a comparison: result 1 = A wins, 2 = tie, 3 = B wins.
 /// Returns true on success.
+#export_name("add_comparison")
 pub fn add_comparison(index_a : Int32, index_b : Int32, result : Int32) -> Bool {
   match ranker.val {
     Some(r) => {
@@ -34,16 +39,19 @@ pub fn add_comparison(index_a : Int32, index_b : Int32, result : Int32) -> Bool 
 }
 
 ///|
+#export_name("clear_ranking")
 pub fn clear_ranking() -> Unit {
   pending_ranking.clear()
 }
 
 ///|
+#export_name("add_to_ranking")
 pub fn add_to_ranking(idx : Int32) -> Unit {
   pending_ranking.push(idx)
 }
 
 ///|
+#export_name("commit_ranking")
 pub fn commit_ranking() -> Bool {
   match ranker.val {
     Some(r) => {
@@ -63,6 +71,7 @@ pub fn commit_ranking() -> Bool {
 ///
 /// Same model effect as `commit_ranking`, but it does not advance progress
 /// and cannot be undone. Used for the orderings derived from existing scores.
+#export_name("commit_prior_ranking")
 pub fn commit_prior_ranking() -> Bool {
   match ranker.val {
     Some(r) => {
@@ -81,6 +90,7 @@ pub fn commit_prior_ranking() -> Bool {
 /// Get the next pair encoded as a single integer.
 /// Uses epsilon-greedy exploration when epsilon > 0.
 /// Returns -1 when there is no pair.
+#export_name("get_next_pair_encoded")
 pub fn get_next_pair_encoded(epsilon : Double, random : Double) -> Int32 {
   match ranker.val {
     Some(r) => {
@@ -96,6 +106,7 @@ pub fn get_next_pair_encoded(epsilon : Double, random : Double) -> Int32 {
 
 ///|
 /// Set the uncertainty prior used in pair selection.
+#export_name("set_uncertainty_prior")
 pub fn set_uncertainty_prior(prior : Double) -> Bool {
   match ranker.val {
     Some(r) => {
@@ -108,6 +119,7 @@ pub fn set_uncertainty_prior(prior : Double) -> Bool {
 
 ///|
 /// Set the pair selection policy (0=A-optimal, 1=Thompson top, 2=Thompson neighbor).
+#export_name("set_pair_policy")
 pub fn set_pair_policy(policy : Int32) -> Bool {
   match ranker.val {
     Some(r) => {
@@ -120,6 +132,7 @@ pub fn set_pair_policy(policy : Int32) -> Bool {
 
 ///|
 /// Set sampling seed for uncertainty computations.
+#export_name("set_sampling_seed")
 pub fn set_sampling_seed(seed : Int32) -> Bool {
   match ranker.val {
     Some(r) => {
@@ -132,6 +145,7 @@ pub fn set_sampling_seed(seed : Int32) -> Bool {
 
 ///|
 /// Run uncertainty estimation via bootstrap.
+#export_name("compute_uncertainty")
 pub fn compute_uncertainty(
   samples : Int32,
   max_iter : Int32,
@@ -144,6 +158,7 @@ pub fn compute_uncertainty(
 }
 
 ///|
+#export_name("get_uncertainty_ready")
 pub fn get_uncertainty_ready() -> Bool {
   match ranker.val {
     Some(r) => r.get_uncertainty_ready()
@@ -152,6 +167,7 @@ pub fn get_uncertainty_ready() -> Bool {
 }
 
 ///|
+#export_name("get_uncertainty_samples")
 pub fn get_uncertainty_samples() -> Int32 {
   match ranker.val {
     Some(r) => r.get_uncertainty_samples()
@@ -160,6 +176,7 @@ pub fn get_uncertainty_samples() -> Int32 {
 }
 
 ///|
+#export_name("get_uncertainty_top_k")
 pub fn get_uncertainty_top_k() -> Int32 {
   match ranker.val {
     Some(r) => r.get_uncertainty_top_k()
@@ -168,6 +185,7 @@ pub fn get_uncertainty_top_k() -> Int32 {
 }
 
 ///|
+#export_name("get_uncertainty_width_for")
 pub fn get_uncertainty_width_for(index : Int32) -> Int32 {
   match ranker.val {
     Some(r) => r.get_uncertainty_width_for(index)
@@ -176,6 +194,7 @@ pub fn get_uncertainty_width_for(index : Int32) -> Int32 {
 }
 
 ///|
+#export_name("get_uncertainty_median_width")
 pub fn get_uncertainty_median_width() -> Int32 {
   match ranker.val {
     Some(r) => r.get_uncertainty_median_width()
@@ -184,6 +203,7 @@ pub fn get_uncertainty_median_width() -> Int32 {
 }
 
 ///|
+#export_name("get_uncertainty_p90_width")
 pub fn get_uncertainty_p90_width() -> Int32 {
   match ranker.val {
     Some(r) => r.get_uncertainty_p90_width()
@@ -192,6 +212,7 @@ pub fn get_uncertainty_p90_width() -> Int32 {
 }
 
 ///|
+#export_name("get_uncertainty_width_target")
 pub fn get_uncertainty_width_target() -> Int32 {
   match ranker.val {
     Some(r) => r.get_uncertainty_width_target()
@@ -200,6 +221,7 @@ pub fn get_uncertainty_width_target() -> Int32 {
 }
 
 ///|
+#export_name("get_uncertainty_order_index")
 pub fn get_uncertainty_order_index(position : Int32) -> Int32 {
   match ranker.val {
     Some(r) => r.get_uncertainty_order_index(position)
@@ -208,6 +230,7 @@ pub fn get_uncertainty_order_index(position : Int32) -> Int32 {
 }
 
 ///|
+#export_name("get_topk_stable_count")
 pub fn get_topk_stable_count(threshold : Double) -> Int32 {
   match ranker.val {
     Some(r) => r.get_topk_stable_count(threshold)
@@ -216,6 +239,7 @@ pub fn get_topk_stable_count(threshold : Double) -> Int32 {
 }
 
 ///|
+#export_name("get_rank_ci_low")
 pub fn get_rank_ci_low(index : Int32) -> Int32 {
   match ranker.val {
     Some(r) => r.get_rank_ci_low(index)
@@ -224,6 +248,7 @@ pub fn get_rank_ci_low(index : Int32) -> Int32 {
 }
 
 ///|
+#export_name("get_rank_ci_high")
 pub fn get_rank_ci_high(index : Int32) -> Int32 {
   match ranker.val {
     Some(r) => r.get_rank_ci_high(index)
@@ -232,6 +257,7 @@ pub fn get_rank_ci_high(index : Int32) -> Int32 {
 }
 
 ///|
+#export_name("get_rank_mean")
 pub fn get_rank_mean(index : Int32) -> Double {
   match ranker.val {
     Some(r) => r.get_rank_mean(index)
@@ -240,6 +266,7 @@ pub fn get_rank_mean(index : Int32) -> Double {
 }
 
 ///|
+#export_name("get_topk_confidence")
 pub fn get_topk_confidence(index : Int32) -> Double {
   match ranker.val {
     Some(r) => r.get_topk_confidence(index)
@@ -249,6 +276,7 @@ pub fn get_topk_confidence(index : Int32) -> Double {
 
 ///|
 /// Get completed comparisons.
+#export_name("get_progress_completed")
 pub fn get_progress_completed() -> Int32 {
   match ranker.val {
     Some(r) => r.total_comparisons()
@@ -258,6 +286,7 @@ pub fn get_progress_completed() -> Int32 {
 
 ///|
 /// Get estimated total comparisons.
+#export_name("get_progress_estimated")
 pub fn get_progress_estimated() -> Int32 {
   match ranker.val {
     Some(r) => r.get_progress().1
@@ -267,6 +296,7 @@ pub fn get_progress_estimated() -> Int32 {
 
 ///|
 /// Get rank for a given index. Returns -1 if invalid.
+#export_name("get_rank_for")
 pub fn get_rank_for(index : Int32) -> Int32 {
   match ranker.val {
     Some(r) =>
@@ -283,6 +313,7 @@ let current_tiers : Ref[Array[Int32]] = { val: [], }
 
 ///|
 /// Compute tier assignments for all items. Returns number of items.
+#export_name("compute_tiers")
 pub fn compute_tiers(k : Int32) -> Int32 {
   match ranker.val {
     Some(r) => {
@@ -298,6 +329,7 @@ pub fn compute_tiers(k : Int32) -> Int32 {
 
 ///|
 /// Get the tier index for a specific item (after compute_tiers).
+#export_name("get_tier_for")
 pub fn get_tier_for(index : Int32) -> Int32 {
   if index >= 0 && index < current_tiers.val.length() {
     current_tiers.val[index]
@@ -308,14 +340,10 @@ pub fn get_tier_for(index : Int32) -> Int32 {
 
 ///|
 /// Undo last comparison. Returns true if successful.
+#export_name("undo_last")
 pub fn undo_last() -> Bool {
   match ranker.val {
     Some(r) => r.undo_last()
     None => false
   }
-}
-
-///|
-fn main {
-  // Entry point required but not used for library
 }
