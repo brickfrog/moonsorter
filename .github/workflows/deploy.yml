@@ -25,9 +25,7 @@ jobs:
       # here and fail on drift, so the shipped binary can never silently
       # diverge from the MoonBit sources again.
       - name: Set up MoonBit
-        run: |
-          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
-          echo "$HOME/.moon/bin" >> $GITHUB_PATH
+        run: bash .github/scripts/setup-moonbit.sh
 
       - name: Check MoonBit sources
         run: |
